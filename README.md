@@ -111,3 +111,38 @@ src/app/
 ## License
 
 Built as a portfolio showcase project by **Himanshu Parihar** ([@iHimanshuParihar](https://github.com/iHimanshuParihar)).
+
+
+
+
+
+<img width="1680" height="927" alt="Screenshot 2026-12-30 at 1 28 50 AM" src="https://github.com/user-attachments/assets/180dd638-0eb0-4e42-839d-5ee706012f80" />
+<img width="1680" height="927" alt="Screenshot 2026-12-30 at 1 29 00 AM" src="https://github.com/user-attachments/assets/59815214-5474-40c5-b416-a7173d7eefb9" />
+<img width="1680" height="929" alt="Screenshot 2026-12-30 at 1 29 28 AM" src="https://github.com/user-attachments/assets/5acaabd9-f75d-4d6e-bf30-a1526285578d" />
+<img width="1680" height="928" alt="Screenshot 2026-12-30 at 1 29 20 AM" src="https://github.com/user-attachments/assets/56cee543-2873-40b0-bb32-12a9c07c0933" />
+<img width="1680" height="924" alt="Screenshot 2026-12-30 at 1 29 39 AM" src="https://github.com/user-attachments/assets/5efb2aa5-8f1d-4bf2-b418-a3c38e86f201" />
+
+## Admin Access
+<img width="1680" height="940" alt="Screenshot 2026-12-30 at 1 29 51 AM" src="https://github.com/user-attachments/assets/bbfeb6d7-0695-4bc9-90a9-e20b474cebad" />
+<img width="1680" height="932" alt="Screenshot 2026-12-30 at 1 30 10 AM" src="https://github.com/user-attachments/assets/fe5b342e-c696-4255-9e08-7551c5fbed99" />
+<img width="1680" height="924" alt="Screenshot 2026-12-30 at 1 30 18 AM" src="https://github.com/user-attachments/assets/2cb0355f-13f6-4103-8045-036c4f8d56e2" />
+<img width="1680" height="928" alt="Screenshot 2026-12-30 at 1 30 38 AM" src="https://github.com/user-attachments/assets/fbb2d729-3f9d-491e-892e-5ca2c576410f" />
+<img width="1680" height="932" alt="Screenshot 2026-12-30 at 1 30 25 AM" src="https://github.com/user-attachments/assets/13d420fc-dc71-4213-9492-4cf712fa72d3" />
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
