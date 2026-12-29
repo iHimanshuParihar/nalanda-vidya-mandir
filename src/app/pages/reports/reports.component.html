@@ -1,0 +1,87 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Campus Analytics</span>
+      <h1>Reports &amp; Exports</h1>
+      <p>Live Chart.js insights computed directly from your campus data with one-click CSV exports.</p>
+    </div>
+  </header>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <div class="metric-top"><span>Enrolled Students</span><span class="metric-ico"><app-icon name="users" [size]="16"></app-icon></span></div>
+      <strong>{{ state.students.length }}</strong>
+      <small>Across {{ state.classes.length }} classes</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Avg Exam Score</span><span class="metric-ico blue"><app-icon name="award" [size]="16"></app-icon></span></div>
+      <strong>{{ avgScore }}%</strong>
+      <small>From {{ state.marks.length }} mark entries</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Fees Collected</span><span class="metric-ico amber"><app-icon name="wallet" [size]="16"></app-icon></span></div>
+      <strong>₹{{ collectedFees | number }}</strong>
+      <small>Paid invoices this term</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Attendance Logs</span><span class="metric-ico violet"><app-icon name="check-square" [size]="16"></app-icon></span></div>
+      <strong>{{ state.attendance.length }}</strong>
+      <small>Total roll-call records</small>
+    </article>
+  </section>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px" class="reports-grid">
+    <article class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>Attendance % by Class</h2>
+          <p>Comparison across all active sections</p>
+        </div>
+      </div>
+      <div style="height:260px;position:relative">
+        <canvas baseChart [data]="classChartData" [options]="barOptions" type="bar"></canvas>
+      </div>
+    </article>
+
+    <article class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>Average Score % by Subject</h2>
+          <p>Computed from graded assessments</p>
+        </div>
+      </div>
+      <div style="height:260px;position:relative">
+        <canvas baseChart [data]="marksChartData" [options]="barOptions" type="bar"></canvas>
+      </div>
+    </article>
+  </div>
+
+  <section class="data-panel">
+    <div class="panel-top">
+      <div>
+        <h2>One-Click CSV Exports</h2>
+        <p>Download clean spreadsheet-ready datasets directly from the browser</p>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+      <button type="button" class="btn-secondary" style="justify-content:space-between" (click)="exportStudents()">
+        <span>Student Directory</span><app-icon name="download" [size]="15"></app-icon>
+      </button>
+      <button type="button" class="btn-secondary" style="justify-content:space-between" (click)="exportAttendance()">
+        <span>Attendance Logs</span><app-icon name="download" [size]="15"></app-icon>
+      </button>
+      <button type="button" class="btn-secondary" style="justify-content:space-between" (click)="exportFees()">
+        <span>Fee Collection Ledger</span><app-icon name="download" [size]="15"></app-icon>
+      </button>
+      <button type="button" class="btn-secondary" style="justify-content:space-between" (click)="exportTeachers()">
+        <span>Faculty &amp; Payroll</span><app-icon name="download" [size]="15"></app-icon>
+      </button>
+    </div>
+  </section>
+</div>
+
+<style>
+  @media (max-width: 900px) {
+    .reports-grid { grid-template-columns: 1fr !important; }
+  }
+</style>

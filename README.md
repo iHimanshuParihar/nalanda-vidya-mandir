@@ -1,59 +1,113 @@
-# SchoolAdminApp
+# Nalanda Vidya Mandir — School Management ERP
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.2.15.
+[![Angular 19](https://img.shields.io/badge/Angular-19.2-DD0031?style=flat-square&logo=angular&logoColor=white)](https://angular.dev/)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Chart.js](https://img.shields.io/badge/Chart.js-4.5-FF6384?style=flat-square&logo=chartdotjs&logoColor=white)](https://www.chartjs.org/)
+[![GitHub Pages](https://img.shields.io/badge/Live_Demo-GitHub_Pages-1a3365?style=flat-square&logo=github)](https://ihimanshuparihar.github.io/nalanda-vidya-mandir/)
 
-## Development server
+A full-featured, frontend-only **CBSE School Management ERP** styled in an editorial **Midnight Sapphire & Burnished Brass** theme (`Fraunces` · `Plus Jakarta Sans` · `Inter`). Everything runs locally with persistent `localStorage` state — zero backend setup required.
 
-To start a local development server, run:
+**Live Demo:** https://ihimanshuparihar.github.io/nalanda-vidya-mandir/
+
+---
+
+## Demo Accounts
+
+One-click demo buttons are built into the login page (or enter credentials manually):
+
+| Role | Email | Password | Scope |
+| --- | --- | --- | --- |
+| **Admin** | `admin@school.com` | `password` | Full campus ERP access |
+| **Class Teacher (Class 10A · English)** | `teacher@school.com` | `password` | Homeroom register, exams, timetable, notices |
+| **Class Teacher (Class 10B · Maths)** | `arvind.smith@northstar.edu` | `password` | Homeroom register, exams, timetable, notices |
+| **Class Teacher (Class 9B · Physics)** | `rajesh.patel@northstar.edu` | `password` | Homeroom register, exams, timetable, notices |
+
+---
+
+## Key Features
+
+### Attendance & Holiday Management
+- **Whole-Day Attendance Register (`/attendance`)**: Authentic ruled monthly school register taken strictly by the **Class Teacher** (or Admin) with **Present (`P`)**, **Late (`L`)**, **Half Day (`H` = 0.5)**, and **Absent (`A`)** tracking, sticky Roll No. & Name columns, click-to-cycle cells, Daily Sheet roll call, daily present totals, `<80%` watchlist flags, and CSV export.
+- **Faculty Monthly Calendar & Register (`/teachers`)**: Admin marks daily staff attendance, views individual Sun–Sat teacher calendars (Sat/Sun auto-marked as weekly holidays), edits check-in times & remarks, and manages the full faculty monthly register.
+- **Admin Holiday Calendar (`/holidays`)**: Admin declares or removes whole-day school holidays (Sat/Sun automatic). Changes immediately sync across both Student Attendance Registers and Faculty Calendars and exclude holidays from attendance `%`.
+
+### Academics & Scheduling
+- **Timetable with Conflict Detection (`/timetable`)**: Mon–Sat weekly schedule with real-time teacher & room conflict alerts, **FREE / BUSY** live availability tags, and 1-click free-teacher switching.
+- **Borrow / Cover & Free-Period Broadcast**: Teachers can request coverage or borrow a colleague's slot by **Class · Date · Period** with automatic teacher detection and `FREE` indicators for absent/unscheduled slots. When a teacher is absent, Admin can broadcast a **Free-Period Notice** to free teachers who teach that class (first to accept gets the period; otherwise it stays `FREE`).
+- **Exams, Gradebook & Annual Promotions (`/exams`)**: Grade-level exam scheduling, automatic grading (`A+`–`F`), marks lock requiring **Admin unlock approval**, printable A4 report cards, and post-final batch student promotion with optional Fisher–Yates shuffle & automatic section creation.
+
+### Operations & Administration
+- **Students & Official Certificates (`/students`)**: Student directory, live attendance `%` and pending fee dues, CRUD, bulk delete, CSV export, and 1-click printable **Bonafide Certificate** and **Transfer Certificate (TC)** generator.
+- **Fees & Billing (`/fees`)**: Class-wise fee ledger with Collected / Pending / Overdue summaries, UPI/Card/Bank/Cash payment recording, invoice issuance, and isolated A5 landscape fee receipts.
+- **Transport & Bus Routes (`/transport`)**: 4 Pune school bus routes with stops timeline, driver contact, seat occupancy bars, live status toggle (`On Route`, `At Campus`, `Delayed`, `Parked`), Admin CRUD, and CSV export.
+- **Library Desk (`/library`)**: Book catalog (NCERT, R.D. Sharma, H.C. Verma, Indian classics), **Issue to Student** modal with due date, **Return**, automatic **Overdue** detection, and CSV export.
+- **Notices & Events (`/notices`)**, **Reports & Analytics (`/reports`)** (live Chart.js charts + 4 CSV exports), and **Settings (`/settings`)** (school profile, reset demo data).
+
+### Isolated Print Templates
+Every printable document opens in a clean, hidden-iframe layout free of app buttons and navigation chrome:
+- Monthly Attendance Register (A4 landscape) & Daily Sheet (A4 portrait)
+- Official CBSE Report Card, Exam Schedule & Weekly Timetable
+- Bonafide Certificate & Transfer Certificate (TC)
+- Fee Receipt (A5 landscape)
+
+---
+
+## Tech Stack
+
+- **Framework:** Angular 19 (lazy-loaded feature modules, hash routing for GitHub Pages)
+- **Styling:** Tailwind CSS v4 + custom SCSS design tokens
+- **Charts:** Chart.js 4 (`ng2-charts` v7)
+- **Typography:** Fraunces · Plus Jakarta Sans · Inter
+- **State & Storage:** RxJS `BehaviorSubject` store with persistent `localStorage` (`nalanda_vidya_state_v12`)
+- **Deployment:** GitHub Actions → GitHub Pages
+
+---
+
+## Local Development
 
 ```bash
-ng serve
+npm install
+npm start
+# Open http://localhost:4200/
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+### Production Build
 
 ```bash
-ng generate component component-name
+npm run build
+# For GitHub Pages subpath:
+npx ng build --configuration production --base-href /nalanda-vidya-mandir/
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+---
 
-```bash
-ng generate --help
+## Project Structure
+
+```text
+src/app/
+├── guards/          # AuthGuard & RoleGuard
+├── pages/
+│   ├── attendance/  # Whole-day Monthly Register & Daily Sheet (with Half Day)
+│   ├── classes/     # Class & section management
+│   ├── dashboard/   # KPIs, Chart.js analytics, activity & quick dock
+│   ├── exams/       # Grade-level exams, lock/approval, promotions & report cards
+│   ├── fees/        # Class-wise fee ledger & receipts
+│   ├── holidays/    # Admin-only School Holiday Calendar
+│   ├── library/     # Book catalog, issue & return desk
+│   ├── login/       # Branded split login with 1-click demo access
+│   ├── notices/     # Role-scoped announcements
+│   ├── reports/     # Chart.js analytics & CSV exports
+│   ├── settings/    # School profile & demo reset
+│   ├── students/    # Student CRUD + Bonafide / TC certificates
+│   ├── teachers/    # Faculty directory, daily attendance, calendar & register
+│   ├── timetable/   # Weekly grid, conflict check, borrow/cover & broadcasts
+│   └── transport/   # Bus routes, stops & live status
+├── services/        # SchoolStoreService, AuthService, PrintService, FeedbackService
+└── shared/          # Reusable SVG icon component & SharedModule
 ```
 
-## Building
+---
 
-To build the project run:
+## License
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Built as a portfolio showcase project by **Himanshu Parihar** ([@iHimanshuParihar](https://github.com/iHimanshuParihar)).

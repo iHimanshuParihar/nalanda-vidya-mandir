@@ -1,0 +1,135 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Campus Fleet · Live Status</span>
+      <h1>Transport &amp; Bus Routes</h1>
+      <p>Track school bus routes, driver contacts, boarding stops, and daily arrival statuses across Pune.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn-secondary" (click)="exportCSV()">
+        <app-icon name="download" [size]="15"></app-icon> Export CSV
+      </button>
+      <button *ngIf="isAdmin" type="button" class="btn-primary" (click)="openAdd()">
+        <app-icon name="plus" [size]="16"></app-icon> Add Bus Route
+      </button>
+    </div>
+  </header>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <div class="metric-top"><span>Active Buses</span><span class="metric-ico"><app-icon name="bus" [size]="16"></app-icon></span></div>
+      <strong>{{ state.busRoutes.length }}</strong>
+      <small>School fleet vehicles</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Students Riding</span><span class="metric-ico blue"><app-icon name="users" [size]="16"></app-icon></span></div>
+      <strong>{{ totalStudents }} / {{ totalCapacity }}</strong>
+      <small>{{ totalCapacity ? ((totalStudents / totalCapacity) * 100 | number:'1.0-0') : 0 }}% fleet utilization</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>On Route Now</span><span class="metric-ico"><app-icon name="clock" [size]="16"></app-icon></span></div>
+      <strong>{{ onRouteCount }}</strong>
+      <small>Live pickup / drop trip</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Delayed Alerts</span><span class="metric-ico rose"><app-icon name="megaphone" [size]="16"></app-icon></span></div>
+      <strong>{{ delayedCount }}</strong>
+      <small>Notify parents if delayed</small>
+    </article>
+  </section>
+
+  <section class="filter-bar">
+    <input [(ngModel)]="searchText" placeholder="Search route, bus number, driver, or stop..." />
+    <select [(ngModel)]="statusFilter">
+      <option value="">All statuses</option>
+      <option value="on-route">On Route</option>
+      <option value="at-campus">At Campus</option>
+      <option value="delayed">Delayed</option>
+      <option value="parked">Parked</option>
+    </select>
+    <div></div>
+    <button type="button" class="btn-secondary" (click)="searchText=''; statusFilter=''">Reset</button>
+  </section>
+
+  <section style="display:grid;grid-template-columns:repeat(auto-fill, minmax(360px, 1fr));gap:18px">
+    <article *ngFor="let r of filteredRoutes" class="data-panel" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <div style="display:flex;gap:12px;align-items:center">
+          <span class="avatar blue" style="width:44px;height:44px;border-radius:13px"><app-icon name="bus" [size]="20"></app-icon></span>
+          <div>
+            <h2 style="font-size:17px">{{ r.routeName }}</h2>
+            <small style="color:var(--ns-muted);font-weight:600">{{ r.busNo }} · Departs {{ r.departureTime }}</small>
+          </div>
+        </div>
+        <span
+          class="status-pill"
+          [ngClass]="r.status === 'delayed' ? 'overdue' : r.status === 'at-campus' ? 'present' : r.status === 'on-route' ? 'blue' : 'neutral'"
+        >
+          {{ statusLabel(r.status) }}
+        </span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:11px 13px;border-radius:12px;background:var(--ns-bg-soft)">
+        <div>
+          <small style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--ns-muted)">Driver</small>
+          <strong style="font-size:13px">{{ r.driverName }}</strong>
+          <div style="font-size:11.5px;color:var(--ns-muted)">{{ r.driverPhone }}</div>
+        </div>
+        <div>
+          <small style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--ns-muted)">Occupancy</small>
+          <strong style="font-size:13px">{{ r.studentsCount }} / {{ r.capacity }} students</strong>
+          <div class="capacity-track" style="width:100%"><i [style.width.%]="(r.studentsCount / (r.capacity || 1)) * 100"></i></div>
+        </div>
+      </div>
+
+      <div>
+        <small style="display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--ns-muted);margin-bottom:6px">Boarding Stops</small>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <ng-container *ngFor="let stop of r.stops; let last = last">
+            <span class="status-pill neutral" style="font-size:11px">{{ stop }}</span>
+            <span *ngIf="!last" style="color:#9ba6bb;font-size:12px">→</span>
+          </ng-container>
+        </div>
+      </div>
+
+      <div *ngIf="isAdmin" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--ns-border);flex-wrap:wrap">
+        <div class="ns-tabs" style="padding:3px">
+          <button type="button" style="padding:5px 9px;font-size:11px" [class.active]="r.status === 'on-route'" (click)="setStatus(r, 'on-route')">On Route</button>
+          <button type="button" style="padding:5px 9px;font-size:11px" [class.active]="r.status === 'at-campus'" (click)="setStatus(r, 'at-campus')">Campus</button>
+          <button type="button" style="padding:5px 9px;font-size:11px" [class.active]="r.status === 'delayed'" (click)="setStatus(r, 'delayed')">Delayed</button>
+          <button type="button" style="padding:5px 9px;font-size:11px" [class.active]="r.status === 'parked'" (click)="setStatus(r, 'parked')">Parked</button>
+        </div>
+        <button type="button" class="btn-sm danger" (click)="remove(r)">Remove</button>
+      </div>
+    </article>
+  </section>
+</div>
+
+<!-- Add Bus Route Modal -->
+<div *ngIf="modalOpen" class="modal-backdrop" (click)="modalOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Fleet Management</span>
+        <h2>Add Bus Route</h2>
+      </div>
+      <button type="button" class="close-button" (click)="modalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div class="modal-form">
+      <label>Route Name<input [(ngModel)]="routeName" placeholder="Route 5 · Pimpri – Chinchwad" /></label>
+      <label>Bus Number<input [(ngModel)]="busNo" placeholder="MH-12-PQ-4040" /></label>
+      <label>Driver Name<input [(ngModel)]="driverName" placeholder="Prakash Kulkarni" /></label>
+      <label>Driver Phone<input [(ngModel)]="driverPhone" placeholder="+91 98221 55105" /></label>
+      <label>Departure Time<input [(ngModel)]="departureTime" placeholder="07:15 AM" /></label>
+      <label>Seat Capacity<input type="number" [(ngModel)]="capacity" /></label>
+      <label>Students Assigned<input type="number" [(ngModel)]="studentsCount" /></label>
+      <label class="wide">Stops (comma separated)<input [(ngModel)]="stopsText" placeholder="Stop 1, Stop 2, Stop 3, School Gate" /></label>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" (click)="modalOpen = false">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveRoute()">Add Route</button>
+    </div>
+  </div>
+</div>

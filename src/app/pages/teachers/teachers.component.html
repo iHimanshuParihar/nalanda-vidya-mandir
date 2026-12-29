@@ -1,0 +1,690 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Faculty &amp; Staff · Admin</span>
+      <h1>Teachers &amp; Staff</h1>
+      <p>Manage faculty profiles, single-subject &amp; homeroom assignments, payroll, and daily staff attendance.</p>
+    </div>
+    <div class="head-actions">
+      <button *ngIf="activeTab === 'directory'" type="button" class="btn-secondary" (click)="exportCSV()">
+        <app-icon name="download" [size]="15"></app-icon> Export CSV
+      </button>
+      <button *ngIf="activeTab === 'directory'" type="button" class="btn-primary" (click)="openAdd()">
+        <app-icon name="plus" [size]="16"></app-icon> Add Teacher
+      </button>
+      <button *ngIf="activeTab === 'attendance'" type="button" class="btn-secondary" (click)="exportStaffAttCSV()">
+        <app-icon name="download" [size]="15"></app-icon> Export Attendance
+      </button>
+      <button *ngIf="activeTab === 'attendance'" type="button" class="btn-primary" (click)="saveStaffAttendance()">
+        <app-icon name="check" [size]="16"></app-icon>
+        {{ attDirty ? 'Save Attendance' : 'Saved' }}
+      </button>
+      <button *ngIf="activeTab === 'calendar'" type="button" class="btn-secondary" (click)="openHolidayModal()">
+        <app-icon name="calendar" [size]="15"></app-icon> Mark Holiday
+      </button>
+      <button *ngIf="activeTab === 'calendar'" type="button" class="btn-secondary" (click)="exportFacultyRegisterCSV()">
+        <app-icon name="download" [size]="15"></app-icon> Export Month CSV
+      </button>
+      <button *ngIf="activeTab === 'calendar'" type="button" class="btn-primary" (click)="printFacultyRegister()">
+        <app-icon name="printer" [size]="15"></app-icon> Print Register
+      </button>
+    </div>
+  </header>
+
+  <!-- View Tabs -->
+  <div class="ns-tabs">
+    <button type="button" [class.active]="activeTab === 'directory'" (click)="activeTab = 'directory'">
+      Faculty Directory
+    </button>
+    <button type="button" [class.active]="activeTab === 'attendance'" (click)="activeTab = 'attendance'">
+      Daily Attendance ({{ attRate }}%)
+    </button>
+    <button type="button" [class.active]="activeTab === 'calendar'" (click)="activeTab = 'calendar'">
+      Monthly Calendar &amp; Register
+    </button>
+  </div>
+
+  <!-- DIRECTORY TAB -->
+  <ng-container *ngIf="activeTab === 'directory'">
+    <section class="metric-grid">
+      <article class="metric-card">
+        <div class="metric-top"><span>Total Faculty</span><span class="metric-ico"><app-icon name="graduation" [size]="16"></app-icon></span></div>
+        <strong>{{ teachers.length }}</strong>
+        <small>{{ activeCount }} actively teaching</small>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>Departments</span><span class="metric-ico blue"><app-icon name="book" [size]="16"></app-icon></span></div>
+        <strong>{{ deptCount }}</strong>
+        <small>Across core &amp; electives</small>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>On Leave</span><span class="metric-ico amber"><app-icon name="clock" [size]="16"></app-icon></span></div>
+        <strong>{{ leaveCount }}</strong>
+        <small>Temporary leave records</small>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>Monthly Payroll</span><span class="metric-ico violet"><app-icon name="wallet" [size]="16"></app-icon></span></div>
+        <strong>₹{{ (monthlyPayroll / 100000).toFixed(2) }}L</strong>
+        <small>Total gross commitment</small>
+      </article>
+    </section>
+
+    <section class="filter-bar">
+      <input [(ngModel)]="searchText" placeholder="Search teacher name, subject, or email..." />
+      <select [(ngModel)]="departmentFilter">
+        <option value="">All departments</option>
+        <option *ngFor="let d of departments" [value]="d">{{ d }}</option>
+      </select>
+      <select [(ngModel)]="statusFilter">
+        <option value="">All statuses</option>
+        <option value="active">Active</option>
+        <option value="on-leave">On Leave</option>
+        <option value="inactive">Inactive</option>
+      </select>
+      <button type="button" class="btn-secondary" (click)="searchText=''; departmentFilter=''; statusFilter=''">Reset</button>
+    </section>
+
+    <section class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>Faculty Roster</h2>
+          <p>Showing {{ filtered.length }} of {{ teachers.length }} staff members</p>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Teacher</th>
+              <th>Subject (Single)</th>
+              <th>Class Teacher</th>
+              <th>Attendance</th>
+              <th>Teaches In</th>
+              <th>Salary / mo</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let t of filtered">
+              <td>
+                <div class="person-cell">
+                  <span class="avatar blue">{{ initials(t.name) }}</span>
+                  <div>
+                    <strong>{{ t.name }}</strong>
+                    <small>{{ t.email }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <strong>{{ t.subject }}</strong>
+                <div style="font-size:12px;color:var(--ns-muted)">{{ t.department }}</div>
+              </td>
+              <td>
+                <span *ngIf="t.homeroomClass" class="status-pill">{{ t.homeroomClass }}</span>
+                <span *ngIf="!t.homeroomClass" style="color:var(--ns-muted);font-size:12px">—</span>
+              </td>
+              <td>
+                <strong>{{ teacherAttRate(t.id) }}%</strong>
+                <div class="capacity-track" style="width:62px"><i [style.width.%]="teacherAttRate(t.id)"></i></div>
+              </td>
+              <td>
+                <div style="display:flex;flex-wrap:wrap;gap:4px">
+                  <span *ngFor="let c of t.assignedClasses" class="status-pill neutral">{{ c }}</span>
+                </div>
+              </td>
+              <td><strong>₹{{ t.salary | number }}</strong></td>
+              <td>
+                <span class="status-pill" [ngClass]="t.status">
+                  {{ t.status === 'on-leave' ? 'On Leave' : (t.status | titlecase) }}
+                </span>
+              </td>
+              <td>
+                <div class="action-row">
+                  <button type="button" class="btn-sm" (click)="openDetail(t)">View</button>
+                  <button type="button" class="btn-sm" (click)="selectCalendarTeacher(t.id, true)">Calendar</button>
+                  <button type="button" class="btn-sm" (click)="openEdit(t)">Edit</button>
+                  <button type="button" class="btn-sm danger" (click)="remove(t)">Delete</button>
+                </div>
+              </td>
+            </tr>
+            <tr *ngIf="filtered.length === 0">
+              <td colspan="8" class="empty-cell">No teachers match your current filter.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+
+  <!-- STAFF ATTENDANCE TAB (Admin marks teachers attendance) -->
+  <ng-container *ngIf="activeTab === 'attendance'">
+    <section class="metric-grid">
+      <article class="metric-card">
+        <div class="metric-top"><span>Present Today</span><span class="metric-ico"><app-icon name="check" [size]="16"></app-icon></span></div>
+        <strong>{{ attPresent }}</strong>
+        <small>{{ attRate }}% staff attendance rate</small>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>Late Arrivals</span><span class="metric-ico amber"><app-icon name="clock" [size]="16"></app-icon></span></div>
+        <strong>{{ attLate }}</strong>
+        <small>Checked in after 08:30 AM</small>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>On Leave</span><span class="metric-ico blue"><app-icon name="calendar" [size]="16"></app-icon></span></div>
+        <strong>{{ attLeave }}</strong>
+        <small>Approved faculty leave</small>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>Absent</span><span class="metric-ico rose"><app-icon name="x" [size]="16"></app-icon></span></div>
+        <strong>{{ attAbsent }}</strong>
+        <small>Unexcused / pending update</small>
+      </article>
+    </section>
+
+    <section class="filter-bar" style="grid-template-columns:auto auto 1fr auto">
+      <div style="display:inline-flex;align-items:center;border:1px solid var(--ns-border-strong);border-radius:10px;overflow:hidden;background:#fff">
+        <button type="button" (click)="shiftAttDate(-1)" style="border:0;background:var(--ns-bg-soft);width:34px;height:38px;font-size:18px">‹</button>
+        <input type="date" [(ngModel)]="attDate" (ngModelChange)="loadStaffAttendance()" style="border:0;box-shadow:none;width:155px" />
+        <button type="button" (click)="shiftAttDate(1)" style="border:0;background:var(--ns-bg-soft);width:34px;height:38px;font-size:18px">›</button>
+      </div>
+      <button type="button" class="btn-secondary" (click)="markAllStaffPresent()">Mark All Present</button>
+      <div></div>
+      <span class="status-pill" [ngClass]="attDirty ? 'amber' : ''">
+        {{ attDirty ? 'Unsaved changes' : 'Synced live' }}
+      </span>
+    </section>
+
+    <section class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>Daily Teacher Attendance Register</h2>
+          <p>{{ attDate }} · Recorded strictly by Administration</p>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Teacher</th>
+              <th>5-Day Log</th>
+              <th>Term %</th>
+              <th>Status</th>
+              <th style="width:120px">Check-In</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of attRows">
+              <td>
+                <div class="person-cell">
+                  <span class="avatar" [ngClass]="r.status === 'absent' ? 'rose' : r.status === 'late' ? 'amber' : r.status === 'on-leave' ? 'blue' : ''">
+                    {{ initials(r.teacher.name) }}
+                  </span>
+                  <div>
+                    <strong>{{ r.teacher.name }}</strong>
+                    <small>{{ r.teacher.subject }}<span *ngIf="r.teacher.homeroomClass"> · {{ r.teacher.homeroomClass }}</span></small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div style="display:inline-flex;gap:4px">
+                  <span
+                    *ngFor="let d of r.dots"
+                    [title]="d.date + ': ' + d.status"
+                    style="width:23px;height:23px;border-radius:7px;display:grid;place-items:center;font-size:10.5px;font-weight:700"
+                    [style.background]="d.status === 'present' ? '#e3f1df' : d.status === 'late' ? '#fcf1db' : d.status === 'on-leave' ? '#e5effa' : d.status === 'absent' ? '#fbe7e4' : '#eef1ed'"
+                    [style.color]="d.status === 'present' ? '#21513b' : d.status === 'late' ? '#9c6210' : d.status === 'on-leave' ? '#24588f' : d.status === 'absent' ? '#a83c32' : '#707e75'"
+                  >{{ d.label }}</span>
+                </div>
+              </td>
+              <td><strong>{{ r.rate }}%</strong></td>
+              <td>
+                <div style="display:inline-flex;padding:3px;border-radius:9px;background:var(--ns-bg-soft);border:1px solid var(--ns-border);gap:3px">
+                  <button
+                    type="button"
+                    (click)="setStaffStatus(r, 'present')"
+                    [style.background]="r.status === 'present' ? '#21513b' : 'transparent'"
+                    [style.color]="r.status === 'present' ? '#fff' : '#4c5d52'"
+                    style="border:0;border-radius:6px;padding:5px 9px;font-size:11.5px;font-weight:700"
+                  >Present</button>
+                  <button
+                    type="button"
+                    (click)="setStaffStatus(r, 'late')"
+                    [style.background]="r.status === 'late' ? '#c98a1c' : 'transparent'"
+                    [style.color]="r.status === 'late' ? '#fff' : '#4c5d52'"
+                    style="border:0;border-radius:6px;padding:5px 9px;font-size:11.5px;font-weight:700"
+                  >Late</button>
+                  <button
+                    type="button"
+                    (click)="setStaffStatus(r, 'on-leave')"
+                    [style.background]="r.status === 'on-leave' ? '#2a5f99' : 'transparent'"
+                    [style.color]="r.status === 'on-leave' ? '#fff' : '#4c5d52'"
+                    style="border:0;border-radius:6px;padding:5px 9px;font-size:11.5px;font-weight:700"
+                  >Leave</button>
+                  <button
+                    type="button"
+                    (click)="setStaffStatus(r, 'absent')"
+                    [style.background]="r.status === 'absent' ? '#b84237' : 'transparent'"
+                    [style.color]="r.status === 'absent' ? '#fff' : '#4c5d52'"
+                    style="border:0;border-radius:6px;padding:5px 9px;font-size:11.5px;font-weight:700"
+                  >Absent</button>
+                </div>
+              </td>
+              <td>
+                <input
+                  type="time"
+                  [(ngModel)]="r.checkIn"
+                  [disabled]="r.status === 'absent' || r.status === 'on-leave'"
+                  (ngModelChange)="attDirty = true"
+                  style="min-height:34px;padding:4px 8px"
+                />
+              </td>
+              <td>
+                <div style="display:flex;gap:6px;align-items:center">
+                  <input
+                    [(ngModel)]="r.remarks"
+                    (ngModelChange)="attDirty = true"
+                    placeholder="Optional note..."
+                    style="min-height:34px;padding:4px 8px"
+                  />
+                  <a
+                    *ngIf="r.status === 'absent' || r.status === 'on-leave'"
+                    routerLink="/timetable"
+                    class="btn-sm"
+                    style="white-space:nowrap;text-decoration:none"
+                    title="Notify free teachers for this teacher's scheduled periods"
+                  >Find Cover</a>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+
+  <!-- MONTHLY CALENDAR & REGISTER TAB -->
+  <ng-container *ngIf="activeTab === 'calendar'">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div class="ns-tabs">
+        <button type="button" [class.active]="calendarView === 'grid'" (click)="calendarView = 'grid'">
+          Teacher Month Calendar
+        </button>
+        <button type="button" [class.active]="calendarView === 'register'" (click)="calendarView = 'register'">
+          All Faculty Register
+        </button>
+      </div>
+      <div class="month-stepper">
+        <button type="button" (click)="shiftMonth(-1)" aria-label="Previous month">‹</button>
+        <strong>{{ monthLabel }}</strong>
+        <button type="button" (click)="shiftMonth(1)" aria-label="Next month">›</button>
+      </div>
+    </div>
+
+    <!-- Individual Teacher Month Calendar -->
+    <section *ngIf="calendarView === 'grid' && selectedCalTeacher" class="data-panel mcal-wrap">
+      <div class="mcal-teacher-strip">
+        <button
+          *ngFor="let t of teachers"
+          type="button"
+          class="mcal-chip"
+          [class.active]="selectedCalTeacher.id === t.id"
+          (click)="selectCalendarTeacher(t.id)"
+        >
+          <span>{{ t.name }}</span>
+          <small style="opacity:.75">{{ teacherAttRate(t.id) }}%</small>
+        </button>
+      </div>
+
+      <div class="mcal-head">
+        <div class="mcal-teacher-meta">
+          <span class="avatar" style="width:48px;height:48px;font-size:16px">{{ initials(selectedCalTeacher.name) }}</span>
+          <div>
+            <h2>{{ selectedCalTeacher.name }} — {{ monthLabel }}</h2>
+            <p>
+              {{ selectedCalTeacher.subject }} · {{ selectedCalTeacher.department }}
+              <span *ngIf="selectedCalTeacher.homeroomClass"> · Class Teacher of {{ selectedCalTeacher.homeroomClass }}</span>
+              · Click any working day to edit attendance
+            </p>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary" (click)="calendarView = 'register'">
+          View All Faculty Register
+        </button>
+      </div>
+
+      <div class="mcal-stats">
+        <div class="mcal-stat"><small>Working Days</small><strong>{{ calStats.working }}</strong></div>
+        <div class="mcal-stat p"><small>Present</small><strong>{{ calStats.present }}</strong></div>
+        <div class="mcal-stat l"><small>Late</small><strong>{{ calStats.late }}</strong></div>
+        <div class="mcal-stat lv"><small>On Leave</small><strong>{{ calStats.leave }}</strong></div>
+        <div class="mcal-stat a"><small>Absent</small><strong>{{ calStats.absent }}</strong></div>
+        <div class="mcal-stat rate"><small>Month Rate</small><strong>{{ calStats.rate }}%</strong></div>
+      </div>
+
+      <div class="mcal-dow">
+        <div>Sun</div>
+        <div>Mon</div>
+        <div>Tue</div>
+        <div>Wed</div>
+        <div>Thu</div>
+        <div>Fri</div>
+        <div>Sat</div>
+      </div>
+
+      <div class="mcal-grid">
+        <ng-container *ngFor="let c of calCells">
+          <div *ngIf="c.empty" class="mcal-cell is-empty"></div>
+          <div *ngIf="!c.empty && c.isWeekend" class="mcal-cell is-sun">
+            <div class="mcal-cell-top">
+              <span class="mcal-day-num" style="color:#9e6658">{{ c.day }}</span>
+              <span *ngIf="c.isToday" class="mcal-today-tag">Today</span>
+            </div>
+            <span class="mcal-badge sunday">{{ c.weekendLabel }}</span>
+            <span class="mcal-meta">Weekly Holiday</span>
+          </div>
+          <button
+            *ngIf="!c.empty && !c.isWeekend && c.holidayTitle"
+            type="button"
+            class="mcal-cell is-holiday"
+            [class.is-today]="c.isToday"
+            (click)="openHolidayModal(c.date)"
+          >
+            <div class="mcal-cell-top">
+              <span class="mcal-day-num" style="color:#8a5610">{{ c.day }}</span>
+              <span *ngIf="c.isToday" class="mcal-today-tag">Today</span>
+            </div>
+            <span class="mcal-badge holiday">Holiday</span>
+            <span class="mcal-meta">{{ c.holidayTitle }}</span>
+          </button>
+          <button
+            *ngIf="!c.empty && !c.isWeekend && !c.holidayTitle"
+            type="button"
+            class="mcal-cell"
+            [class.is-today]="c.isToday"
+            [ngClass]="c.status !== 'none' ? 'st-' + c.status : ''"
+            (click)="openDayEditor(c)"
+          >
+            <div class="mcal-cell-top">
+              <span class="mcal-day-num">{{ c.day }}</span>
+              <span *ngIf="c.isToday" class="mcal-today-tag">Today</span>
+            </div>
+            <span *ngIf="c.status !== 'none'" class="mcal-badge" [ngClass]="c.status">{{ statusLabel(c.status) }}</span>
+            <span *ngIf="c.status === 'none'" class="mcal-meta" style="color:#9ea9a1">Tap to mark</span>
+            <span *ngIf="c.checkIn || c.remarks" class="mcal-meta">
+              {{ c.checkIn ? 'In ' + c.checkIn : '' }}<span *ngIf="c.checkIn && c.remarks"> · </span>{{ c.remarks }}
+            </span>
+          </button>
+        </ng-container>
+      </div>
+    </section>
+
+    <!-- All Faculty Monthly Register -->
+    <section *ngIf="calendarView === 'register'" class="data-panel reg-shell">
+      <div class="reg-head">
+        <div>
+          <h2>Faculty Monthly Attendance Register</h2>
+          <p>{{ monthLabel }} · Click any day cell to cycle P → L → LV → A, or click a teacher name to open their calendar</p>
+        </div>
+        <div class="reg-head-actions">
+          <button type="button" class="btn-reg" (click)="exportFacultyRegisterCSV()">
+            <app-icon name="download" [size]="14"></app-icon> CSV
+          </button>
+          <button type="button" class="btn-reg" (click)="printFacultyRegister()">
+            <app-icon name="printer" [size]="14"></app-icon> Print Register
+          </button>
+        </div>
+      </div>
+
+      <div class="reg-scroll">
+        <table class="reg-table">
+          <thead>
+            <tr>
+              <th class="col-roll">ID</th>
+              <th class="col-name">Faculty Name</th>
+              <th
+                *ngFor="let d of monthDays"
+                [class.is-sun]="d.isWeekend"
+                [class.is-holiday]="!!d.holidayTitle"
+                [class.is-today]="d.isToday"
+                [title]="d.holidayTitle ? 'Holiday: ' + d.holidayTitle : (d.isWeekend ? d.weekendLabel + ' Holiday' : d.date)"
+              >
+                {{ d.day }}<small>{{ d.weekday }}</small>
+              </th>
+              <th class="sum-p">P</th>
+              <th class="sum-l">L</th>
+              <th class="sum-lv">LV</th>
+              <th class="sum-a">A</th>
+              <th class="sum-pct">%</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of facultyRegRows; let idx = index">
+              <td class="col-roll" [class.low-row]="r.pct > 0 && r.pct < 80">
+                <strong style="font-size:11px;color:var(--ns-muted)">T-{{ (idx + 1) | number:'2.0-0' }}</strong>
+              </td>
+              <td class="col-name">
+                <button type="button" class="reg-name-btn" (click)="selectCalendarTeacher(r.teacher.id, true)">
+                  <strong>{{ r.teacher.name }}</strong>
+                  <small>{{ r.teacher.subject }}<span *ngIf="r.teacher.homeroomClass"> · {{ r.teacher.homeroomClass }}</span></small>
+                </button>
+              </td>
+              <td *ngFor="let c of r.cells" [class.is-sun]="c.isWeekend" [class.is-holiday]="!!c.holidayTitle" [class.is-today]="c.isToday">
+                <span *ngIf="c.isWeekend" title="Sat/Sun Holiday">S</span>
+                <span *ngIf="c.holidayTitle" [title]="'Holiday: ' + c.holidayTitle">HO</span>
+                <button
+                  *ngIf="!c.isWeekend && !c.holidayTitle"
+                  type="button"
+                  class="reg-mark"
+                  [ngClass]="c.status"
+                  [title]="c.date + ' · ' + statusLabel(c.status) + (c.checkIn ? ' (' + c.checkIn + ')' : '') + (c.remarks ? ' — ' + c.remarks : '')"
+                  (click)="cycleFacultyCell(r, c.date, c.status)"
+                >{{ shortMark(c.status) }}</button>
+              </td>
+              <td class="sum-cell p">{{ r.present }}</td>
+              <td class="sum-cell l">{{ r.late }}</td>
+              <td class="sum-cell lv">{{ r.leave }}</td>
+              <td class="sum-cell a">{{ r.absent }}</td>
+              <td class="sum-cell pct" [class.low]="r.pct > 0 && r.pct < 80">{{ r.pct }}%</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td class="col-total-label" colspan="2">Daily Present Total</td>
+              <td *ngFor="let tot of facultyDailyTotals">{{ tot }}</td>
+              <td colspan="5"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="reg-legend">
+        <div class="reg-legend-items">
+          <span><b class="reg-mark present">P</b> Present</span>
+          <span><b class="reg-mark late">L</b> Late</span>
+          <span><b class="reg-mark on-leave">LV</b> On Leave</span>
+          <span><b class="reg-mark absent">A</b> Absent</span>
+          <span><b class="reg-mark holiday">HO</b> Holiday</span>
+          <span><b class="reg-mark" style="background:#f2ebe8;color:#9e6658">S</b> Sat / Sun</span>
+          <span><b class="reg-mark">·</b> Not Marked</span>
+        </div>
+        <span style="color:var(--ns-muted)">Tip: Click any cell to cycle status instantly.</span>
+      </div>
+    </section>
+  </ng-container>
+</div>
+
+<!-- Quick Calendar Day Editor Modal -->
+<div *ngIf="dayEditOpen && dayEditTeacher" class="modal-backdrop" (click)="dayEditOpen = false">
+  <div class="modal-card" style="max-width:440px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ dayEditDate }}</span>
+        <h2>{{ dayEditTeacher.name }}</h2>
+        <p>{{ dayEditTeacher.subject }} · Update attendance record</p>
+      </div>
+      <button type="button" class="close-button" (click)="dayEditOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="ns-tabs" style="width:100%;justify-content:space-between">
+        <button type="button" [class.active]="dayEditStatus === 'present'" (click)="dayEditStatus = 'present'; dayEditCheckIn = dayEditCheckIn || '08:15'">Present</button>
+        <button type="button" [class.active]="dayEditStatus === 'late'" (click)="dayEditStatus = 'late'; dayEditCheckIn = dayEditCheckIn || '08:45'">Late</button>
+        <button type="button" [class.active]="dayEditStatus === 'on-leave'" (click)="dayEditStatus = 'on-leave'; dayEditCheckIn = ''">Leave</button>
+        <button type="button" [class.active]="dayEditStatus === 'absent'" (click)="dayEditStatus = 'absent'; dayEditCheckIn = ''">Absent</button>
+      </div>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Check-In Time
+        <input type="time" [(ngModel)]="dayEditCheckIn" [disabled]="dayEditStatus === 'absent' || dayEditStatus === 'on-leave'" />
+      </label>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Remarks (optional)
+        <input [(ngModel)]="dayEditRemarks" placeholder="e.g. Approved leave, Traffic delay..." />
+      </label>
+    </div>
+
+    <div class="modal-actions" style="margin-top:16px;justify-content:space-between">
+      <button type="button" class="btn-secondary" (click)="markDayEditorAsHoliday()">Mark Whole Day Holiday</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-secondary" (click)="dayEditOpen = false">Cancel</button>
+        <button type="button" class="btn-primary" (click)="saveDayEditor()">Save Day</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Whole-Day Holiday Modal -->
+<div *ngIf="holidayModalOpen" class="modal-backdrop" (click)="holidayModalOpen = false">
+  <div class="modal-card" style="max-width:480px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Sat &amp; Sun are automatic weekly holidays</span>
+        <h2>Mark Whole-Day Holiday</h2>
+        <p>Declare a school-wide holiday (excluded from attendance %).</p>
+      </div>
+      <button type="button" class="close-button" (click)="holidayModalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Date
+        <input type="date" [(ngModel)]="holidayDate" />
+      </label>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Holiday Reason / Name
+        <input [(ngModel)]="holidayTitle" placeholder="e.g. Diwali, Republic Day, Heavy Rain..." />
+      </label>
+
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button *ngFor="let p of holidayPresets" type="button" class="btn-sm" (click)="holidayTitle = p">{{ p }}</button>
+      </div>
+
+      <button type="button" class="btn-primary" (click)="saveHoliday()">
+        <app-icon name="calendar" [size]="15"></app-icon> Declare Holiday
+      </button>
+
+      <div *ngIf="state.holidays.length > 0" style="border-top:1px solid var(--ns-border);padding-top:12px">
+        <strong style="font-size:12px;color:var(--ns-muted);display:block;margin-bottom:8px">Declared Holidays ({{ state.holidays.length }})</strong>
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto">
+          <div *ngFor="let h of state.holidays" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#fdf4e2;border:1px solid #eed29a">
+            <div>
+              <strong style="font-size:12.5px;color:#855209">{{ h.title }}</strong>
+              <div style="font-size:11px;color:#9f6c22">{{ h.date }} · by {{ h.markedBy }}</div>
+            </div>
+            <button type="button" class="btn-sm danger" (click)="removeHoliday(h.date)">Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions" style="margin-top:14px">
+      <button type="button" class="btn-secondary" (click)="holidayModalOpen = false">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Modal -->
+<div *ngIf="modalOpen" class="modal-backdrop" (click)="modalOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ editMode ? 'Update Record' : 'New Faculty' }}</span>
+        <h2>{{ editMode ? 'Edit Teacher Profile' : 'Add Faculty Member' }}</h2>
+      </div>
+      <button type="button" class="close-button" (click)="modalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <form class="modal-form" [formGroup]="form" (ngSubmit)="save()">
+      <label>Full Name<input formControlName="name" placeholder="Dr. Maya Rao" /></label>
+      <label>Email<input type="email" formControlName="email" placeholder="maya@northstar.edu" /></label>
+      <label>Phone<input formControlName="phone" placeholder="+91 98111 20009" /></label>
+      <label>Department
+        <select formControlName="department">
+          <option *ngFor="let d of departments" [value]="d">{{ d }}</option>
+        </select>
+      </label>
+      <label>Primary Subject (1 assigned)<input formControlName="subject" placeholder="Biology" /></label>
+      <label>Class Teacher Of (1 class)
+        <select formControlName="homeroomClass">
+          <option value="">None (Subject Teacher only)</option>
+          <option *ngFor="let ck of classOptions" [value]="ck">{{ ck }}</option>
+        </select>
+      </label>
+      <label>Qualification<input formControlName="qualification" placeholder="M.Sc., B.Ed" /></label>
+      <label>Assigned Classes (comma separated)<input formControlName="assignedClasses" placeholder="Class 10A, Class 9B" /></label>
+      <label>Status
+        <select formControlName="status">
+          <option value="active">Active</option>
+          <option value="on-leave">On Leave</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </label>
+      <label>Experience (years)<input type="number" formControlName="experienceYears" /></label>
+      <label>Monthly Salary (₹)<input type="number" formControlName="salary" /></label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="modalOpen = false">Cancel</button>
+        <button type="submit" class="btn-primary">{{ editMode ? 'Save Changes' : 'Add Teacher' }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Profile Detail Modal -->
+<div *ngIf="detailOpen && selected" class="modal-backdrop" (click)="detailOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ selected.department }}</span>
+        <h2>{{ selected.name }}</h2>
+        <p>{{ selected.subject }} · {{ selected.qualification }}</p>
+      </div>
+      <button type="button" class="close-button" (click)="detailOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div class="detail-grid">
+      <p><small>Email</small>{{ selected.email }}</p>
+      <p><small>Phone</small>{{ selected.phone }}</p>
+      <p><small>Class Teacher</small>{{ selected.homeroomClass || 'Subject Teacher only' }}</p>
+      <p><small>Attendance Rate</small><strong>{{ teacherAttRate(selected.id) }}%</strong></p>
+      <p><small>Joining Date</small>{{ selected.joiningDate }}</p>
+      <p><small>Experience</small>{{ selected.experienceYears }} years</p>
+      <p><small>Monthly Salary</small>₹{{ selected.salary | number }}</p>
+      <p><small>Assigned Classes</small>{{ selected.assignedClasses.join(', ') || '—' }}</p>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" (click)="selectCalendarTeacher(selected.id, true)">
+        <app-icon name="calendar" [size]="14"></app-icon> Monthly Calendar
+      </button>
+      <button type="button" class="btn-secondary" (click)="detailOpen = false">Close</button>
+      <button type="button" class="btn-primary" (click)="openEdit(selected)">Edit Profile</button>
+    </div>
+  </div>
+</div>

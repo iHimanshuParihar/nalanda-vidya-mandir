@@ -1,0 +1,95 @@
+<main class="login-page">
+  <section class="login-visual">
+    <div class="visual-glow"></div>
+    <a class="brand" routerLink="/login">
+      <span class="brand-mark"><app-icon name="sparkle" [size]="20"></app-icon></span>
+      <span>Nalanda<span class="brand-light"> / Vidya Mandir</span></span>
+    </a>
+
+    <div class="visual-copy">
+      <span class="eyebrow">CBSE SCHOOL ERP · EST. 2004</span>
+      <h1>Shaping bright<br /><span>futures</span><br />every day.</h1>
+      <p>
+        An executive campus platform for whole-day attendance registers, faculty calendars, gradebooks, transport routes, library desk, and parent billing.
+      </p>
+      <ul class="visual-features">
+        <li><app-icon name="check" [size]="15"></app-icon> Whole-day Attendance Register with Half Day &amp; Holidays</li>
+        <li><app-icon name="check" [size]="15"></app-icon> CBSE Report Cards, TC / Bonafide Certificates &amp; Timetable</li>
+        <li><app-icon name="check" [size]="15"></app-icon> Bus Routes, Library Issue Desk &amp; Class-Wise Fee Ledger</li>
+      </ul>
+    </div>
+
+    <div class="visual-bottom">
+      <div class="mini-avatars"><span>MD</span><span>SC</span><span>AS</span><span>+</span></div>
+      <span>Trusted by Nalanda Vidya Mandir educators &amp; leaders</span>
+    </div>
+  </section>
+
+  <section class="login-panel">
+    <div class="login-content">
+      <div class="mobile-brand brand">
+        <span class="brand-mark"><app-icon name="sparkle" [size]="18"></app-icon></span>
+        <span>Nalanda<span class="brand-light"> / Vidya Mandir</span></span>
+      </div>
+
+      <div class="form-heading">
+        <span class="eyebrow dark-eyebrow">WELCOME BACK</span>
+        <h2>Sign in to your<br />workspace</h2>
+        <p>Enter your credentials or launch an instant demo session below.</p>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label for="email">Work email</label>
+        <div class="field-wrap">
+          <app-icon name="mail" [size]="16"></app-icon>
+          <input id="email" type="email" formControlName="email" autocomplete="username" placeholder="you@school.com" />
+        </div>
+
+        <label for="password">Password</label>
+        <div class="field-wrap">
+          <app-icon name="lock" [size]="16"></app-icon>
+          <input id="password" [type]="showPassword ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Enter your password" />
+          <button type="button" class="reveal" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'">
+            <app-icon [name]="showPassword ? 'eye-off' : 'eye'" [size]="16"></app-icon>
+          </button>
+        </div>
+
+        <div class="form-meta">
+          <label class="remember"><input type="checkbox" checked /> Remember me</label>
+          <a href="mailto:help@nalandavidya.edu.in">Need help?</a>
+        </div>
+
+        <p class="error" *ngIf="error" role="alert">{{ error }}</p>
+
+        <button class="submit-button" type="submit" [disabled]="loading">
+          <span>{{ loading ? 'Signing in…' : 'Sign in' }}</span>
+          <app-icon name="arrow-right" [size]="16"></app-icon>
+        </button>
+      </form>
+
+      <div class="demo-box">
+        <div class="demo-head">
+          <span class="demo-icon"><app-icon name="shield" [size]="16"></app-icon></span>
+          <div>
+            <strong>Instant demo access</strong>
+            <small>One click signs straight into the live workspace.</small>
+          </div>
+        </div>
+        <div class="demo-actions">
+          <button type="button" (click)="quickDemo('admin@school.com')">
+            <app-icon name="users" [size]="15"></app-icon> Admin Workspace <span>→</span>
+          </button>
+          <button type="button" (click)="quickDemo('teacher@school.com')">
+            <app-icon name="graduation" [size]="15"></app-icon> Teacher View <span>→</span>
+          </button>
+        </div>
+        <small class="demo-password">Demo password: <code>password</code></small>
+      </div>
+    </div>
+
+    <div class="panel-footer">
+      <span>© 2026 Nalanda Vidya Mandir</span>
+      <span><app-icon name="shield" [size]="14"></app-icon> Data saved locally</span>
+    </div>
+  </section>
+</main>

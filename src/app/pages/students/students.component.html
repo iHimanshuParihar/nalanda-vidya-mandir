@@ -1,0 +1,206 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Enrollment Directory</span>
+      <h1>Students</h1>
+      <p>Search, enroll, update profiles, and monitor attendance and fee balance per student.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn-secondary" (click)="exportStudents()">
+        <app-icon name="download" [size]="15"></app-icon> Export CSV
+      </button>
+      <button type="button" class="btn-primary" (click)="showAdd()">
+        <app-icon name="plus" [size]="16"></app-icon> Enroll Student
+      </button>
+    </div>
+  </header>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <div class="metric-top"><span>Total Students</span><span class="metric-ico"><app-icon name="users" [size]="16"></app-icon></span></div>
+      <strong>{{ state.students.length }}</strong>
+      <small>Across {{ classCount }} sections</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Active Enrolled</span><span class="metric-ico blue"><app-icon name="check-square" [size]="16"></app-icon></span></div>
+      <strong>{{ activeCount }}</strong>
+      <small>Currently attending</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Inactive</span><span class="metric-ico amber"><app-icon name="clock" [size]="16"></app-icon></span></div>
+      <strong>{{ inactiveCount }}</strong>
+      <small>On hold or transferred</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Selected</span><span class="metric-ico violet"><app-icon name="check" [size]="16"></app-icon></span></div>
+      <strong>{{ selectedIds.size }}</strong>
+      <small>Ready for bulk actions</small>
+    </article>
+  </section>
+
+  <section class="filter-bar">
+    <input [(ngModel)]="searchText" placeholder="Search by name, roll number, email, or guardian..." />
+    <select [(ngModel)]="selectedClass">
+      <option value="">All classes</option>
+      <option *ngFor="let c of state.classes" [value]="c.classKey">{{ c.classKey }}</option>
+    </select>
+    <select [(ngModel)]="selectedStatus">
+      <option value="">All statuses</option>
+      <option value="active">Active</option>
+      <option value="inactive">Inactive</option>
+    </select>
+    <button type="button" class="btn-secondary" (click)="searchText=''; selectedClass=''; selectedStatus=''">Reset</button>
+  </section>
+
+  <section class="data-panel">
+    <div class="panel-top">
+      <div>
+        <h2>Student Roster</h2>
+        <p>Showing {{ filteredStudents.length }} of {{ state.students.length }} students</p>
+      </div>
+    </div>
+
+    <div *ngIf="selectedIds.size > 0" class="bulk-bar">
+      <span>{{ selectedIds.size }} students selected</span>
+      <button type="button" class="btn-sm" (click)="exportStudents()">Export CSV</button>
+      <button type="button" class="btn-sm danger" (click)="bulkDelete()">Delete Selected</button>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px"><input type="checkbox" [checked]="isAllSelected()" (change)="toggleAll($event)" /></th>
+            <th>Student</th>
+            <th>Class &amp; Roll</th>
+            <th>Guardian</th>
+            <th>Attendance</th>
+            <th>Fee Dues</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let st of filteredStudents">
+            <td><input type="checkbox" [checked]="selectedIds.has(st.id)" (change)="toggleOne(st.id)" /></td>
+            <td>
+              <div class="person-cell">
+                <span class="avatar">{{ initials(st.name) }}</span>
+                <div>
+                  <strong>{{ st.name }}</strong>
+                  <small>{{ st.email }}</small>
+                </div>
+              </div>
+            </td>
+            <td><strong>{{ st.class }}</strong><br /><small style="color:var(--ns-muted)">Roll {{ st.rollNumber }}</small></td>
+            <td><div>{{ st.parentName }}</div><small style="color:var(--ns-muted)">{{ st.parentPhone }}</small></td>
+            <td>
+              <strong>{{ getAttendanceRate(st.id) }}%</strong>
+              <div class="capacity-track" style="width:72px"><i [style.width.%]="getAttendanceRate(st.id)"></i></div>
+            </td>
+            <td>
+              <span *ngIf="getFeeBalance(st.id) === 0" class="status-pill">Cleared</span>
+              <span *ngIf="getFeeBalance(st.id) > 0" class="status-pill overdue">₹{{ getFeeBalance(st.id) | number }}</span>
+            </td>
+            <td>
+              <button type="button" class="status-pill" [ngClass]="st.status" (click)="toggleStatus(st)" style="border:0;cursor:pointer">
+                {{ st.status | titlecase }}
+              </button>
+            </td>
+            <td>
+              <div class="action-row">
+                <button type="button" class="btn-sm" (click)="view(st)">View</button>
+                <button type="button" class="btn-sm" (click)="edit(st)">Edit</button>
+                <button type="button" class="btn-sm danger" (click)="remove(st)">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="filteredStudents.length === 0">
+            <td colspan="8" class="empty-cell">No students match your current filter.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Add/Edit Modal -->
+<div *ngIf="modalOpen" class="modal-backdrop" (click)="modalOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ editMode ? 'Update Record' : 'New Admission' }}</span>
+        <h2>{{ editMode ? 'Edit Student' : 'Enroll New Student' }}</h2>
+      </div>
+      <button type="button" class="close-button" (click)="modalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <form class="modal-form" [formGroup]="studentForm" (ngSubmit)="submit()">
+      <label>Full Name<input formControlName="name" placeholder="Student full name" /></label>
+      <label>Roll Number<input formControlName="rollNumber" placeholder="10A-06" /></label>
+      <label>Class
+        <select formControlName="class">
+          <option *ngFor="let c of state.classes" [value]="c.classKey">{{ c.classKey }}</option>
+        </select>
+      </label>
+      <label>Gender
+        <select formControlName="gender"><option>Female</option><option>Male</option><option>Other</option></select>
+      </label>
+      <label>Email<input type="email" formControlName="email" /></label>
+      <label>Phone<input formControlName="phone" /></label>
+      <label>Guardian Name<input formControlName="parentName" /></label>
+      <label>Guardian Phone<input formControlName="parentPhone" /></label>
+      <label>Date of Birth<input type="date" formControlName="dateOfBirth" /></label>
+      <label>Admission Date<input type="date" formControlName="admissionDate" /></label>
+      <label>Blood Group<input formControlName="bloodGroup" placeholder="O+" /></label>
+      <label>Status
+        <select formControlName="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      </label>
+      <label class="wide">Address<input formControlName="address" /></label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="modalOpen = false">Cancel</button>
+        <button type="submit" class="btn-primary">{{ editMode ? 'Save Changes' : 'Enroll Student' }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Profile Modal -->
+<div *ngIf="detailOpen && selectedStudent" class="modal-backdrop" (click)="detailOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ selectedStudent.class }} · Roll {{ selectedStudent.rollNumber }}</span>
+        <h2>{{ selectedStudent.name }}</h2>
+        <p>{{ selectedStudent.email }} · {{ selectedStudent.phone }}</p>
+      </div>
+      <button type="button" class="close-button" (click)="detailOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div class="detail-grid">
+      <p><small>Guardian</small>{{ selectedStudent.parentName }} ({{ selectedStudent.parentPhone }})</p>
+      <p><small>Attendance Rate</small><strong>{{ getAttendanceRate(selectedStudent.id) }}%</strong></p>
+      <p><small>Pending Fees</small><strong>₹{{ getFeeBalance(selectedStudent.id) | number }}</strong></p>
+      <p><small>Blood Group &amp; Gender</small>{{ selectedStudent.bloodGroup || '—' }} · {{ selectedStudent.gender }}</p>
+      <p><small>Date of Birth</small>{{ selectedStudent.dateOfBirth }}</p>
+      <p><small>Admission Date</small>{{ selectedStudent.admissionDate }}</p>
+      <p style="grid-column:1/-1"><small>Address</small>{{ selectedStudent.address }}</p>
+    </div>
+
+    <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-secondary" (click)="printCertificate(selectedStudent, 'bonafide')">
+          <app-icon name="file-text" [size]="14"></app-icon> Bonafide Cert.
+        </button>
+        <button type="button" class="btn-secondary" (click)="printCertificate(selectedStudent, 'tc')">
+          <app-icon name="award" [size]="14"></app-icon> Transfer Cert. (TC)
+        </button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-secondary" (click)="detailOpen = false">Close</button>
+        <button type="button" class="btn-primary" (click)="edit(selectedStudent)">Edit Profile</button>
+      </div>
+    </div>
+  </div>
+</div>

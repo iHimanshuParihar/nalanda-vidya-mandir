@@ -1,0 +1,465 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Academic Assessments</span>
+      <h1>Exams &amp; Gradebook</h1>
+      <p>Schedule assessments at the <strong>grade level</strong> (all sections together), enter marks, and run post-final promotions.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn-secondary" (click)="printExamSchedule()">
+        <app-icon name="printer" [size]="15"></app-icon> Print Exam Schedule
+      </button>
+      <button type="button" class="btn-secondary" (click)="exportCSV()" [disabled]="!selectedExam">
+        <app-icon name="download" [size]="15"></app-icon> Export Grades
+      </button>
+      <button *ngIf="isAdmin" type="button" class="btn-primary" (click)="createOpen = true">
+        <app-icon name="plus" [size]="16"></app-icon> Schedule Exam
+      </button>
+    </div>
+  </header>
+
+  <!-- Admin Pending Mark-Change Approval Requests -->
+  <section *ngIf="isAdmin && pendingUnlockRequests.length > 0" class="data-panel no-print" style="background:#f6f3fd;border-color:#d9cdf5;padding:14px 18px">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div *ngFor="let req of pendingUnlockRequests" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+        <div>
+          <strong style="color:#463082;font-size:13.5px">Marks Edit Approval · {{ req.examTitle }} ({{ req.gradeLabel }})</strong>
+          <div style="font-size:12.5px;color:#524478">
+            <strong>{{ req.requestedBy }}</strong> requests unlock — “{{ req.reason }}”
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn-primary" style="min-height:34px;padding:0 14px" (click)="respondUnlock(req, 'approved')">Approve &amp; Unlock</button>
+          <button type="button" class="btn-sm danger" style="min-height:34px!important" (click)="respondUnlock(req, 'rejected')">Reject</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Admin Mode Switch: Gradebook vs Annual Promotions -->
+  <div *ngIf="isAdmin" class="ns-tabs">
+    <button type="button" [class.active]="activeView === 'gradebook'" (click)="activeView = 'gradebook'">
+      Exams &amp; Marks
+    </button>
+    <button type="button" [class.active]="activeView === 'promotions'" (click)="activeView = 'promotions'">
+      Annual Promotions (Post-Final)
+    </button>
+  </div>
+
+  <ng-container *ngIf="activeView === 'gradebook'">
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <div class="metric-top"><span>Total Exams</span><span class="metric-ico violet"><app-icon name="award" [size]="16"></app-icon></span></div>
+      <strong>{{ visibleExams.length }}</strong>
+      <small>{{ completedCount }} graded · {{ upcomingCount }} upcoming</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Campus Average</span><span class="metric-ico"><app-icon name="chart" [size]="16"></app-icon></span></div>
+      <strong>{{ overallAverage }}%</strong>
+      <small>Across all recorded marks</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Selected Exam Avg</span><span class="metric-ico blue"><app-icon name="check-square" [size]="16"></app-icon></span></div>
+      <strong>{{ currentClassAvg }}%</strong>
+      <small>{{ selectedExam?.title || 'Select an exam' }}</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Top Scorer</span><span class="metric-ico amber"><app-icon name="sparkle" [size]="16"></app-icon></span></div>
+      <strong style="font-size:18px;margin-top:6px">{{ topScorer }}</strong>
+      <small>Highest mark in selection</small>
+    </article>
+  </section>
+
+  <div style="display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start" class="exams-layout">
+    <!-- Left Exam Selector -->
+    <aside class="data-panel" style="padding:14px">
+      <h2 style="font-size:15px;padding:4px 6px 12px">Assessments</h2>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div
+          *ngFor="let ex of visibleExams"
+          (click)="selectExam(ex.id)"
+          role="button"
+          tabindex="0"
+          [style.background]="ex.id === selectedExamId ? 'var(--ns-primary-soft)' : 'var(--ns-bg-soft)'"
+          [style.border]="ex.id === selectedExamId ? '1.5px solid var(--ns-primary)' : '1px solid transparent'"
+          style="padding:12px;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;gap:4px"
+        >
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="font-size:13.5px;color:var(--ns-ink)">{{ ex.title }}</strong>
+            <span class="status-pill" [ngClass]="ex.status">{{ ex.status | titlecase }}</span>
+          </div>
+          <small style="color:var(--ns-muted)">{{ ex.classKey }} · {{ ex.subject }}</small>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:11.5px;color:var(--ns-muted)">
+            <span>{{ ex.date }} · {{ ex.term }}</span>
+            <div style="display:flex;gap:4px">
+              <button *ngIf="isAdmin && ex.status !== 'completed'" type="button" class="btn-sm" (click)="$event.stopPropagation(); markExamCompleted(ex)">Complete</button>
+              <button *ngIf="isAdmin" type="button" class="btn-sm danger" (click)="$event.stopPropagation(); deleteExam(ex)">Delete</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Marks Entry Table -->
+    <section class="data-panel">
+      <div class="panel-top" *ngIf="selectedExam">
+        <div>
+          <h2>{{ selectedExam.title }}</h2>
+          <p>{{ selectedExam.classKey }} · {{ selectedExam.term }} · Max {{ selectedExam.maxMarks }} marks (Pass: {{ selectedExam.passingMarks }})</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button *ngIf="isAdmin && selectedExam" type="button" class="btn-secondary" (click)="toggleExamLock(selectedExam)">
+            <app-icon [name]="selectedExam.marksLocked ? 'shield' : 'lock'" [size]="15"></app-icon>
+            {{ selectedExam.marksLocked ? 'Unlock Marks' : 'Lock Marks' }}
+          </button>
+          <button *ngIf="canEditSelectedExamMarks" type="button" class="btn-primary" (click)="saveGrades()">
+            <app-icon name="check" [size]="15"></app-icon> {{ isAdmin ? 'Save Marks' : 'Save & Lock Marks' }}
+          </button>
+          <button
+            *ngIf="isSelectedExamLockedForTeacher && !pendingUnlockForSelectedExam"
+            type="button"
+            class="btn-primary"
+            (click)="openUnlockRequestModal()"
+          >
+            <app-icon name="lock" [size]="15"></app-icon> Request Admin Approval
+          </button>
+          <span *ngIf="isSelectedExamLockedForTeacher && pendingUnlockForSelectedExam" class="status-pill pending">
+            Approval Pending
+          </span>
+          <span *ngIf="!isAdmin && !isTeacherSubjectMatch" class="status-pill neutral">
+            View Only ({{ currentTeacher?.subject }} teacher)
+          </span>
+        </div>
+      </div>
+
+      <!-- Lock Notice Banner for Teacher -->
+      <div
+        *ngIf="isSelectedExamLockedForTeacher"
+        style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;background:#fcf4e4;border:1px solid #f0d7a3;color:#7c5210;font-size:12.5px;margin-bottom:14px"
+      >
+        <app-icon name="lock" [size]="16"></app-icon>
+        <div>
+          <strong>Marks are saved &amp; locked</strong>
+          <span *ngIf="selectedExam?.marksSavedBy"> (submitted by {{ selectedExam!.marksSavedBy }})</span>.
+          Any changes require Admin approval.
+          <span *ngIf="pendingUnlockForSelectedExam"> Your unlock request is awaiting Admin review.</span>
+        </div>
+      </div>
+
+      <!-- Section filter chips for grade-level exam -->
+      <div *ngIf="gradeSections.length > 1" style="margin-bottom:14px">
+        <div class="ns-tabs">
+          <button type="button" [class.active]="sectionFilter === ''" (click)="sectionFilter = ''">All Sections</button>
+          <button *ngFor="let sec of gradeSections" type="button" [class.active]="sectionFilter === sec" (click)="sectionFilter = sec">{{ sec }}</button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Section</th>
+              <th>Roll No</th>
+              <th style="width:120px">Marks</th>
+              <th>Grade</th>
+              <th>Result</th>
+              <th>Remarks</th>
+              <th>Report Card</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of filteredGradeRows">
+              <td>
+                <div class="person-cell">
+                  <span class="avatar violet">{{ row.student.name.slice(0, 1) }}</span>
+                  <strong>{{ row.student.name }}</strong>
+                </div>
+              </td>
+              <td><span class="status-pill neutral">{{ row.student.class }}</span></td>
+              <td>{{ row.student.rollNumber }}</td>
+              <td>
+                <input
+                  type="number"
+                  [(ngModel)]="row.marks"
+                  [disabled]="!canEditSelectedExamMarks"
+                  [min]="0"
+                  [max]="selectedExam?.maxMarks || 100"
+                  style="min-height:34px;padding:4px 8px"
+                />
+              </td>
+              <td>
+                <span class="status-pill" [ngClass]="gradeInfo(row.marks, selectedExam?.maxMarks || 100).tone">
+                  {{ gradeInfo(row.marks, selectedExam?.maxMarks || 100).letter }}
+                </span>
+              </td>
+              <td>
+                <span class="status-pill" [ngClass]="row.marks >= (selectedExam?.passingMarks || 35) ? '' : 'rose'">
+                  {{ row.marks >= (selectedExam?.passingMarks || 35) ? 'Pass' : 'Needs Help' }}
+                </span>
+              </td>
+              <td>
+                <input [(ngModel)]="row.remarks" [disabled]="!canEditSelectedExamMarks" placeholder="Optional note..." style="min-height:34px;padding:4px 8px" />
+              </td>
+              <td>
+                <button type="button" class="btn-sm" (click)="openReportCard(row.student)">Report Card</button>
+              </td>
+            </tr>
+            <tr *ngIf="filteredGradeRows.length === 0">
+              <td colspan="8" class="empty-cell">No students enrolled in this grade/section yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  </ng-container>
+
+  <!-- Annual Promotions Console (Admin Only — Enabled Only After Annual Final Exams Complete) -->
+  <ng-container *ngIf="isAdmin && activeView === 'promotions'">
+    <section class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>Promote Passed Students to Next Grade</h2>
+          <p>Unlocks automatically only after all <strong>Annual</strong> final exams for the selected grade are marked Completed.</p>
+        </div>
+        <span class="status-pill" [ngClass]="isFinalExamOverForGrade ? '' : 'amber'">
+          {{ isFinalExamOverForGrade ? 'Final Exams Completed · Unlocked' : 'Locked · Pending Final Exams' }}
+        </span>
+      </div>
+
+      <div class="filter-bar" style="grid-template-columns:repeat(4,minmax(140px,1fr)) auto;margin-bottom:16px">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--ns-muted)">
+          Source Grade
+          <select [(ngModel)]="promoSourceGrade" (ngModelChange)="onPromoGradeChange()">
+            <option *ngFor="let g of availableGrades" [value]="g">Grade {{ g }}</option>
+          </select>
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--ns-muted)">
+          Target Grade
+          <input type="number" [(ngModel)]="promoTargetGrade" [min]="promoSourceGrade + 1" max="13" />
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--ns-muted)">
+          Max Students / Class
+          <input type="number" [(ngModel)]="promoSectionSize" min="1" max="60" />
+        </label>
+
+        <label style="display:flex;align-items:center;gap:10px;padding-top:18px;font-size:13px;font-weight:600;color:var(--ns-ink)">
+          <input type="checkbox" role="switch" [(ngModel)]="promoShuffle" />
+          Shuffle sections (optional)
+        </label>
+
+        <button
+          type="button"
+          class="btn-primary"
+          style="align-self:end"
+          [disabled]="!isFinalExamOverForGrade || passedPromoCount === 0"
+          (click)="buildPromoPreview()"
+        >Preview Split</button>
+      </div>
+
+      <div *ngIf="!isFinalExamOverForGrade" style="display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:12px;background:#fcf4e4;border:1px solid #f0d7a3;color:#7c5210;margin-bottom:16px">
+        <app-icon name="lock" [size]="18"></app-icon>
+        <div>
+          <strong>Annual Final Exam not completed yet for Grade {{ promoSourceGrade }}</strong>
+          <p style="font-size:12.5px;margin-top:3px">
+            Go to the <em>Exams &amp; Marks</em> tab, schedule an exam with Term = <strong>Annual</strong> for Grade {{ promoSourceGrade }}, enter student marks (Save Marks), and ensure it is marked <strong>Completed</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Current Class</th>
+              <th>Annual Final %</th>
+              <th>Eligibility</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of promoCandidates">
+              <td><strong>{{ c.student.name }}</strong><br /><small style="color:var(--ns-muted)">Roll {{ c.student.rollNumber }}</small></td>
+              <td>{{ c.student.class }}</td>
+              <td><strong>{{ c.avgPct }}%</strong></td>
+              <td>
+                <span class="status-pill" [ngClass]="c.passed ? '' : 'rose'">
+                  {{ c.passed ? 'Passed · Eligible' : 'Retained / Unmarked' }}
+                </span>
+              </td>
+            </tr>
+            <tr *ngIf="promoCandidates.length === 0">
+              <td colspan="4" class="empty-cell">No active students found in Grade {{ promoSourceGrade }}.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Live Promotion Split Preview -->
+    <section *ngIf="promoPreview.length > 0" class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>New Class Split Preview ({{ promoShuffle ? 'Shuffled' : 'Alphabetical' }})</h2>
+          <p>Creating {{ promoPreview.length }} section(s), max {{ promoSectionSize }} students each</p>
+        </div>
+        <button type="button" class="btn-primary" (click)="confirmPromotion()">
+          <app-icon name="check" [size]="15"></app-icon> Confirm &amp; Promote All
+        </button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px">
+        <div *ngFor="let grp of promoPreview" style="padding:14px;border-radius:14px;background:var(--ns-bg-soft);border:1px solid var(--ns-border)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <strong>{{ grp.classKey }}</strong>
+            <span class="status-pill">{{ grp.students.length }} students</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;font-size:12.5px">
+            <div *ngFor="let st of grp.students; let i = index">
+              {{ i + 1 }}. {{ st.name }} <small style="color:var(--ns-muted)">(was {{ st.class }})</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </ng-container>
+</div>
+
+<!-- Request Marks Unlock Approval Modal (Teacher) -->
+<div *ngIf="unlockModalOpen && selectedExam" class="modal-backdrop" (click)="unlockModalOpen = false">
+  <div class="modal-card" style="max-width:460px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ selectedExam.classKey }} · {{ selectedExam.subject }}</span>
+        <h2>Request Marks Change Approval</h2>
+        <p>{{ selectedExam.title }}</p>
+      </div>
+      <button type="button" class="close-button" (click)="unlockModalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+      Reason for requesting unlock
+      <textarea rows="3" [(ngModel)]="unlockReason" placeholder="e.g. Rechecking correction of +3 marks for Q4 essay..."></textarea>
+    </label>
+
+    <div class="modal-actions" style="margin-top:16px">
+      <button type="button" class="btn-secondary" (click)="unlockModalOpen = false">Cancel</button>
+      <button type="button" class="btn-primary" (click)="submitUnlockRequest()">Send Request to Admin</button>
+    </div>
+  </div>
+</div>
+
+<!-- Schedule Exam Modal -->
+<div *ngIf="createOpen" class="modal-backdrop" (click)="createOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">New Assessment</span>
+        <h2>Schedule Exam</h2>
+      </div>
+      <button type="button" class="close-button" (click)="createOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <form class="modal-form" [formGroup]="form" (ngSubmit)="createExam()">
+      <label class="wide">Exam Title<input formControlName="title" placeholder="e.g. Term 2 Mathematics Final" /></label>
+      <label>Grade (all sections)
+        <select formControlName="grade">
+          <option *ngFor="let g of availableGrades" [value]="g">Grade {{ g }} (All Sections)</option>
+        </select>
+      </label>
+      <label>Subject<input formControlName="subject" placeholder="Mathematics" /></label>
+      <label>Term
+        <select formControlName="term">
+          <option>Term 1</option>
+          <option>Term 2</option>
+          <option>Annual</option>
+        </select>
+      </label>
+      <label>Exam Date<input type="date" formControlName="date" /></label>
+      <label>Max Marks<input type="number" formControlName="maxMarks" /></label>
+      <label>Passing Marks<input type="number" formControlName="passingMarks" /></label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="createOpen = false">Cancel</button>
+        <button type="submit" class="btn-primary">Create Exam</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Official Report Card Modal Preview -->
+<div *ngIf="reportCardOpen && reportStudent" class="modal-backdrop" (click)="reportCardOpen = false">
+  <div class="modal-card" style="max-width:740px" (click)="$event.stopPropagation()">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:2px solid var(--ns-border);margin-bottom:16px;gap:12px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="width:46px;height:46px;border-radius:13px;background:var(--ns-primary);color:#d9f0c2;display:grid;place-items:center;flex-shrink:0">
+          <app-icon name="sparkle" [size]="22"></app-icon>
+        </span>
+        <div>
+          <h2 style="font-size:20px;color:var(--ns-primary)">{{ state.profile.name }}</h2>
+          <p style="font-size:12px;color:var(--ns-muted)">{{ state.profile.address }} · {{ state.profile.academicYear }} ({{ state.profile.term }})</p>
+        </div>
+      </div>
+      <button type="button" class="close-button no-print" (click)="reportCardOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div class="detail-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+      <p><small>Student Name</small><strong>{{ reportStudent.name }}</strong></p>
+      <p><small>Class &amp; Roll No</small><strong>{{ reportStudent.class }} · {{ reportStudent.rollNumber }}</strong></p>
+      <p><small>Guardian</small><strong>{{ reportStudent.parentName }}</strong></p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
+      <div style="padding:12px;border-radius:12px;background:var(--ns-primary);color:#fff;text-align:center">
+        <small style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#d5ecc0;font-weight:700">Overall %</small>
+        <strong style="display:block;font-size:20px;margin-top:2px">{{ getStudentOverallPct(reportStudent.id) }}%</strong>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:var(--ns-bg-soft);border:1px solid var(--ns-border);text-align:center">
+        <small style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ns-muted);font-weight:700">GPA</small>
+        <strong style="display:block;font-size:20px;margin-top:2px">{{ getStudentGPA(reportStudent.id) }}</strong>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:var(--ns-bg-soft);border:1px solid var(--ns-border);text-align:center">
+        <small style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ns-muted);font-weight:700">Attendance</small>
+        <strong style="display:block;font-size:20px;margin-top:2px">{{ getAttendanceRate(reportStudent.id) }}%</strong>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:var(--ns-bg-soft);border:1px solid var(--ns-border);text-align:center">
+        <small style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ns-muted);font-weight:700">Standing</small>
+        <strong style="display:block;font-size:12.5px;margin-top:6px;color:var(--ns-primary)">{{ getStudentResultLabel(reportStudent.id) }}</strong>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table style="min-width:500px">
+        <thead>
+          <tr><th>Subject &amp; Assessment</th><th>Score</th><th>Grade</th><th>Remarks</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of getStudentMarks(reportStudent.id)">
+            <td><strong>{{ item.exam?.subject || 'Subject' }}</strong><br /><small style="color:var(--ns-muted)">{{ item.exam?.title }}</small></td>
+            <td><strong>{{ item.marks }}</strong> / {{ item.exam?.maxMarks || 100 }} ({{ item.pct }}%)</td>
+            <td><span class="status-pill" [ngClass]="item.grade.tone">{{ item.grade.letter }}</span></td>
+            <td>{{ item.remarks || '—' }}</td>
+          </tr>
+          <tr *ngIf="getStudentMarks(reportStudent.id).length === 0">
+            <td colspan="4" class="empty-cell">No marks recorded yet for this student.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="modal-actions no-print">
+      <button type="button" class="btn-secondary" (click)="reportCardOpen = false">Close</button>
+      <button type="button" class="btn-primary" (click)="printReport()"><app-icon name="printer" [size]="15"></app-icon> Print Official A4 Report Card</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  @media (max-width: 900px) {
+    .exams-layout { grid-template-columns: 1fr !important; }
+  }
+</style>

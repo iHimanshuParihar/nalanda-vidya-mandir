@@ -1,0 +1,88 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Administration</span>
+      <h1>Settings</h1>
+      <p>Configure campus branding, teacher access scopes, notifications, and demo storage.</p>
+    </div>
+  </header>
+
+  <div class="ns-tabs">
+    <button type="button" [class.active]="activeTab === 'school'" (click)="activeTab = 'school'">School Profile</button>
+    <button type="button" [class.active]="activeTab === 'access'" (click)="activeTab = 'access'">Teacher Scope</button>
+    <button type="button" [class.active]="activeTab === 'notifications'" (click)="activeTab = 'notifications'">Notifications</button>
+    <button type="button" [class.active]="activeTab === 'data'" (click)="activeTab = 'data'">Data &amp; Reset</button>
+  </div>
+
+  <!-- School Profile -->
+  <section *ngIf="activeTab === 'school'" class="data-panel">
+    <div class="panel-top">
+      <div><h2>Campus Details</h2><p>Updates header &amp; footer branding live across the app</p></div>
+    </div>
+    <form class="modal-form" [formGroup]="schoolForm" (ngSubmit)="saveSchool()">
+      <label>School Name<input formControlName="name" /></label>
+      <label>School Code<input formControlName="code" /></label>
+      <label>Academic Year<input formControlName="academicYear" /></label>
+      <label>Active Term<input formControlName="term" /></label>
+      <label>Principal<input formControlName="principal" /></label>
+      <label>Official Email<input type="email" formControlName="email" /></label>
+      <label>Phone<input formControlName="phone" /></label>
+      <label>Website<input formControlName="website" /></label>
+      <label class="wide">Address<input formControlName="address" /></label>
+      <div class="modal-actions">
+        <button type="submit" class="btn-primary">Save School Profile</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Teacher Access -->
+  <section *ngIf="activeTab === 'access'" class="data-panel">
+    <div class="panel-top">
+      <div><h2>Teacher Class Assignments</h2><p>Controls which classes appear when switching into the Teacher view</p></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">
+      <button
+        *ngFor="let ck of allClassKeys"
+        type="button"
+        (click)="toggleTeacherClass(ck)"
+        [class]="assignedClasses.includes(ck) ? 'btn-primary' : 'btn-secondary'"
+      >{{ ck }}</button>
+    </div>
+    <button type="button" class="btn-primary" (click)="saveAssignments()">Save Assignments</button>
+  </section>
+
+  <!-- Notifications -->
+  <section *ngIf="activeTab === 'notifications'" class="data-panel">
+    <div class="panel-top">
+      <div><h2>Alert Preferences</h2><p>Choose which campus updates trigger alerts</p></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;max-width:520px">
+      <label style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:var(--ns-bg-soft)">
+        <span><strong>Attendance alerts</strong><br /><small style="color:var(--ns-muted)">Daily summaries of absences &amp; late arrivals</small></span>
+        <input type="checkbox" role="switch" [(ngModel)]="notifyAttendance" />
+      </label>
+      <label style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:var(--ns-bg-soft)">
+        <span><strong>Fee payment reminders</strong><br /><small style="color:var(--ns-muted)">Notify when invoices approach due date</small></span>
+        <input type="checkbox" role="switch" [(ngModel)]="notifyFees" />
+      </label>
+      <label style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:var(--ns-bg-soft)">
+        <span><strong>Email digests</strong><br /><small style="color:var(--ns-muted)">Weekly enrollment &amp; exam summary</small></span>
+        <input type="checkbox" role="switch" [(ngModel)]="notifyEmail" />
+      </label>
+      <button type="button" class="btn-primary" style="align-self:flex-start" (click)="saveNotifications()">Save Preferences</button>
+    </div>
+  </section>
+
+  <!-- Data & Reset -->
+  <section *ngIf="activeTab === 'data'" class="data-panel">
+    <div class="panel-top">
+      <div><h2>Local Storage &amp; Demo Reset</h2><p>All changes persist automatically inside your browser's localStorage.</p></div>
+    </div>
+    <p style="font-size:13.5px;color:var(--ns-ink-soft);margin-bottom:16px;max-width:580px">
+      Restore all 15 sample students, 8 faculty members, 6 classes, attendance history, midterm grades, weekly timetable slots, fee invoices, and campus notices back to their initial clean state.
+    </p>
+    <button type="button" class="btn-sm danger" style="min-height:40px!important;padding:0 18px!important;font-size:13.5px!important" (click)="resetAllData()">
+      Reset Demo Data
+    </button>
+  </section>
+</div>

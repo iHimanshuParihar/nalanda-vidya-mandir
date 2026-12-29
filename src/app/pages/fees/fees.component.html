@@ -1,0 +1,253 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Accounts &amp; Billing</span>
+      <h1>Fees &amp; Invoices</h1>
+      <p>Track tuition, transport, and lab fee invoices, record payments, and print receipts.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn-secondary" (click)="exportCSV()"><app-icon name="download" [size]="15"></app-icon> Export Ledger</button>
+      <button type="button" class="btn-primary" (click)="issueOpen = true"><app-icon name="plus" [size]="16"></app-icon> Issue Invoice</button>
+    </div>
+  </header>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <div class="metric-top"><span>Collected</span><span class="metric-ico"><app-icon name="wallet" [size]="16"></app-icon></span></div>
+      <strong>₹{{ totalCollected | number }}</strong>
+      <small>{{ collectionPct }}% of total billed</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Pending</span><span class="metric-ico amber"><app-icon name="clock" [size]="16"></app-icon></span></div>
+      <strong>₹{{ totalPending | number }}</strong>
+      <small>Awaiting upcoming due date</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Overdue</span><span class="metric-ico rose"><app-icon name="megaphone" [size]="16"></app-icon></span></div>
+      <strong>₹{{ totalOverdue | number }}</strong>
+      <small>Needs guardian follow-up</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Total Invoices</span><span class="metric-ico blue"><app-icon name="chart" [size]="16"></app-icon></span></div>
+      <strong>{{ state.fees.length }}</strong>
+      <small>Term 2 billing cycle</small>
+    </article>
+  </section>
+
+  <section class="filter-bar" style="grid-template-columns:minmax(200px,1.4fr) 0.75fr 0.75fr auto auto">
+    <input [(ngModel)]="searchText" placeholder="Search invoice #, student, class, or category..." />
+    <select [(ngModel)]="classFilter">
+      <option value="">All classes</option>
+      <option *ngFor="let ck of classKeys" [value]="ck">{{ ck }}</option>
+    </select>
+    <select [(ngModel)]="statusFilter">
+      <option value="">All statuses</option>
+      <option value="paid">Paid</option>
+      <option value="pending">Pending</option>
+      <option value="overdue">Overdue</option>
+    </select>
+    <div class="ns-tabs">
+      <button type="button" [class.active]="viewMode === 'byClass'" (click)="viewMode = 'byClass'">By Class</button>
+      <button type="button" [class.active]="viewMode === 'flat'" (click)="viewMode = 'flat'">All</button>
+    </div>
+    <button type="button" class="btn-secondary" (click)="searchText=''; statusFilter=''; classFilter=''">Reset</button>
+  </section>
+
+  <!-- Class-Wise Grouped Fee Ledger -->
+  <ng-container *ngIf="viewMode === 'byClass'">
+    <section *ngFor="let grp of groupedByClass" class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>{{ grp.classKey }} — Fee Ledger</h2>
+          <p>{{ grp.invoices.length }} invoices</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+          <span class="status-pill">Collected: ₹{{ grp.paid | number }}</span>
+          <span class="status-pill pending">Pending: ₹{{ grp.pending | number }}</span>
+          <span *ngIf="grp.overdue > 0" class="status-pill overdue">Overdue: ₹{{ grp.overdue | number }}</span>
+          <button type="button" class="btn-sm" (click)="exportClassCSV(grp.classKey, grp.invoices)">
+            <app-icon name="download" [size]="13"></app-icon> Export
+          </button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Student</th>
+              <th>Category</th>
+              <th>Amount</th>
+              <th>Due Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of grp.invoices">
+              <td><strong>{{ f.invoiceNo }}</strong></td>
+              <td>{{ studentName(f.studentId) }}</td>
+              <td>{{ f.category }} · <small style="color:var(--ns-muted)">{{ f.term }}</small></td>
+              <td><strong>₹{{ f.amount | number }}</strong></td>
+              <td>{{ f.dueDate }}</td>
+              <td><span class="status-pill" [ngClass]="f.status">{{ f.status | titlecase }}</span></td>
+              <td>
+                <div class="action-row">
+                  <button *ngIf="f.status !== 'paid'" type="button" class="btn-sm" (click)="openPay(f)">Mark Paid</button>
+                  <button type="button" class="btn-sm" (click)="openReceipt(f)">Receipt</button>
+                  <button type="button" class="btn-sm danger" (click)="deleteInvoice(f)">Delete</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section *ngIf="groupedByClass.length === 0" class="data-panel empty-cell">
+      No class invoices match your current filter.
+    </section>
+  </ng-container>
+
+  <!-- Flat Ledger View -->
+  <section *ngIf="viewMode === 'flat'" class="data-panel">
+    <div class="panel-top">
+      <div>
+        <h2>Complete Fee Ledger</h2>
+        <p>Showing {{ filtered.length }} invoices across all classes</p>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Invoice #</th>
+            <th>Class</th>
+            <th>Student</th>
+            <th>Category</th>
+            <th>Amount</th>
+            <th>Due Date</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let f of filtered">
+            <td><strong>{{ f.invoiceNo }}</strong></td>
+            <td><span class="status-pill neutral">{{ studentClass(f.studentId) }}</span></td>
+            <td>{{ studentName(f.studentId) }}</td>
+            <td>{{ f.category }} · <small style="color:var(--ns-muted)">{{ f.term }}</small></td>
+            <td><strong>₹{{ f.amount | number }}</strong></td>
+            <td>{{ f.dueDate }}</td>
+            <td>
+              <span class="status-pill" [ngClass]="f.status">
+                {{ f.status | titlecase }}
+              </span>
+            </td>
+            <td>
+              <div class="action-row">
+                <button *ngIf="f.status !== 'paid'" type="button" class="btn-sm" (click)="openPay(f)">Mark Paid</button>
+                <button type="button" class="btn-sm" (click)="openReceipt(f)">Receipt</button>
+                <button type="button" class="btn-sm danger" (click)="deleteInvoice(f)">Delete</button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="filtered.length === 0">
+            <td colspan="8" class="empty-cell">No invoices match your filter.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Issue Invoice Modal -->
+<div *ngIf="issueOpen" class="modal-backdrop" (click)="issueOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Accounts Desk</span>
+        <h2>Issue Fee Invoice</h2>
+      </div>
+      <button type="button" class="close-button" (click)="issueOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <form class="modal-form" [formGroup]="form" (ngSubmit)="issueInvoice()">
+      <label class="wide">Student
+        <select formControlName="studentId">
+          <option *ngFor="let st of state.students" [value]="st.id">{{ st.name }} ({{ st.class }})</option>
+        </select>
+      </label>
+      <label>Category
+        <select formControlName="category">
+          <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+        </select>
+      </label>
+      <label>Term
+        <select formControlName="term"><option>Term 1</option><option>Term 2</option><option>Annual</option></select>
+      </label>
+      <label>Amount (₹)<input type="number" formControlName="amount" /></label>
+      <label>Due Date<input type="date" formControlName="dueDate" /></label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="issueOpen = false">Cancel</button>
+        <button type="submit" class="btn-primary">Issue Invoice</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Record Payment Modal -->
+<div *ngIf="payOpen && selectedInvoice" class="modal-backdrop" (click)="payOpen = false">
+  <div class="modal-card" style="max-width:440px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Record Payment</span>
+        <h2>{{ selectedInvoice.invoiceNo }}</h2>
+        <p>{{ studentName(selectedInvoice.studentId) }} · ₹{{ selectedInvoice.amount | number }}</p>
+      </div>
+      <button type="button" class="close-button" (click)="payOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ns-ink-soft)">
+      Payment Method
+      <select [(ngModel)]="selectedMethod">
+        <option *ngFor="let m of methods" [value]="m">{{ m }}</option>
+      </select>
+    </label>
+
+    <div class="modal-actions" style="margin-top:18px">
+      <button type="button" class="btn-secondary" (click)="payOpen = false">Cancel</button>
+      <button type="button" class="btn-primary" (click)="confirmPay()">Confirm Payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Printable Receipt Modal -->
+<div *ngIf="receiptOpen && selectedInvoice" class="modal-backdrop" (click)="receiptOpen = false">
+  <div class="modal-card" style="max-width:520px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ state.profile.name }}</span>
+        <h2>Fee Receipt</h2>
+        <p>{{ selectedInvoice.invoiceNo }} · {{ selectedInvoice.term }}</p>
+      </div>
+      <button type="button" class="close-button no-print" (click)="receiptOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div class="detail-grid">
+      <p><small>Student</small>{{ studentName(selectedInvoice.studentId) }}</p>
+      <p><small>Fee Category</small>{{ selectedInvoice.category }}</p>
+      <p><small>Amount</small><strong>₹{{ selectedInvoice.amount | number }}</strong></p>
+      <p><small>Status</small><span class="status-pill" [ngClass]="selectedInvoice.status">{{ selectedInvoice.status | titlecase }}</span></p>
+      <p><small>Due Date</small>{{ selectedInvoice.dueDate }}</p>
+      <p><small>Paid Date &amp; Method</small>{{ selectedInvoice.paidDate || 'Unpaid' }} {{ selectedInvoice.paymentMethod ? '· ' + selectedInvoice.paymentMethod : '' }}</p>
+    </div>
+
+    <div class="modal-actions no-print">
+      <button type="button" class="btn-secondary" (click)="receiptOpen = false">Close</button>
+      <button type="button" class="btn-primary" (click)="printReceipt()"><app-icon name="printer" [size]="15"></app-icon> Print Receipt</button>
+    </div>
+  </div>
+</div>

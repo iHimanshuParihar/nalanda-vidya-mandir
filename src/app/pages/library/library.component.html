@@ -1,0 +1,175 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Academic Resource Center</span>
+      <h1>Library Desk</h1>
+      <p>Manage NCERT textbooks, Indian reference classics, student book issues, returns, and overdue tracking.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn-secondary" (click)="exportCSV()">
+        <app-icon name="download" [size]="15"></app-icon> Export CSV
+      </button>
+      <button *ngIf="isAdmin" type="button" class="btn-primary" (click)="openAdd()">
+        <app-icon name="plus" [size]="16"></app-icon> Add Book
+      </button>
+    </div>
+  </header>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <div class="metric-top"><span>Total Titles</span><span class="metric-ico"><app-icon name="library" [size]="16"></app-icon></span></div>
+      <strong>{{ state.libraryBooks.length }}</strong>
+      <small>{{ totalCopies }} total copies stocked</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Available</span><span class="metric-ico blue"><app-icon name="book" [size]="16"></app-icon></span></div>
+      <strong>{{ availableCount }}</strong>
+      <small>Ready on shelves</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Issued Out</span><span class="metric-ico amber"><app-icon name="users" [size]="16"></app-icon></span></div>
+      <strong>{{ issuedCount }}</strong>
+      <small>With students currently</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Overdue</span><span class="metric-ico rose"><app-icon name="clock" [size]="16"></app-icon></span></div>
+      <strong>{{ overdueCount }}</strong>
+      <small>Past return due date</small>
+    </article>
+  </section>
+
+  <section class="filter-bar">
+    <input [(ngModel)]="searchText" placeholder="Search title, author, ISBN, or borrower..." />
+    <select [(ngModel)]="categoryFilter">
+      <option value="">All categories</option>
+      <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+    </select>
+    <select [(ngModel)]="statusFilter">
+      <option value="">All statuses</option>
+      <option value="available">Available</option>
+      <option value="issued">Issued</option>
+    </select>
+    <button type="button" class="btn-secondary" (click)="searchText=''; categoryFilter=''; statusFilter=''">Reset</button>
+  </section>
+
+  <section class="data-panel">
+    <div class="panel-top">
+      <div>
+        <h2>Book Catalog</h2>
+        <p>Showing {{ filteredBooks.length }} of {{ state.libraryBooks.length }} titles</p>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Title &amp; Author</th>
+            <th>Category</th>
+            <th>ISBN</th>
+            <th>Copies</th>
+            <th>Status</th>
+            <th>Issued To / Due</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let b of filteredBooks">
+            <td>
+              <strong>{{ b.title }}</strong>
+              <div style="font-size:12px;color:var(--ns-muted)">{{ b.author }}</div>
+            </td>
+            <td><span class="status-pill neutral">{{ b.category }}</span></td>
+            <td style="font-size:12px;color:var(--ns-muted)">{{ b.isbn }}</td>
+            <td><strong>{{ b.copies }}</strong></td>
+            <td>
+              <span class="status-pill" [ngClass]="isOverdue(b) ? 'overdue' : (b.status === 'available' ? 'present' : 'pending')">
+                {{ isOverdue(b) ? 'Overdue' : (b.status | titlecase) }}
+              </span>
+            </td>
+            <td>
+              <ng-container *ngIf="b.status === 'issued'; else shelfText">
+                <strong>{{ b.issuedToName }}</strong>
+                <div style="font-size:11.5px" [style.color]="isOverdue(b) ? '#b64035' : 'var(--ns-muted)'">Due {{ b.dueDate }}</div>
+              </ng-container>
+              <ng-template #shelfText><span style="color:var(--ns-muted);font-size:12px">On shelf</span></ng-template>
+            </td>
+            <td>
+              <div class="action-row" *ngIf="isAdmin">
+                <button *ngIf="b.status === 'available'" type="button" class="btn-sm" (click)="openIssue(b)">Issue</button>
+                <button *ngIf="b.status === 'issued'" type="button" class="btn-sm" (click)="returnBook(b)">Return</button>
+                <button type="button" class="btn-sm danger" (click)="removeBook(b)">Delete</button>
+              </div>
+              <span *ngIf="!isAdmin" style="color:var(--ns-muted);font-size:12px">View only</span>
+            </td>
+          </tr>
+          <tr *ngIf="filteredBooks.length === 0">
+            <td colspan="7" class="empty-cell">No books match your filter.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Add Book Modal -->
+<div *ngIf="addOpen" class="modal-backdrop" (click)="addOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Library Catalog</span>
+        <h2>Add New Book</h2>
+      </div>
+      <button type="button" class="close-button" (click)="addOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div class="modal-form">
+      <label class="wide">Book Title<input [(ngModel)]="title" placeholder="Concepts of Physics Vol 2" /></label>
+      <label>Author<input [(ngModel)]="author" placeholder="H.C. Verma" /></label>
+      <label>Category
+        <select [(ngModel)]="category">
+          <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+        </select>
+      </label>
+      <label>ISBN<input [(ngModel)]="isbn" placeholder="978-81-..." /></label>
+      <label>Copies<input type="number" [(ngModel)]="copies" /></label>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" (click)="addOpen = false">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveBook()">Add Book</button>
+    </div>
+  </div>
+</div>
+
+<!-- Issue Book Modal -->
+<div *ngIf="issueOpen && issueBook" class="modal-backdrop" (click)="issueOpen = false">
+  <div class="modal-card" style="max-width:440px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Library Issue Desk</span>
+        <h2>Issue Book</h2>
+        <p>{{ issueBook.title }} — {{ issueBook.author }}</p>
+      </div>
+      <button type="button" class="close-button" (click)="issueOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Select Student
+        <select [(ngModel)]="issueStudentId">
+          <option *ngFor="let st of state.students" [value]="st.id">{{ st.name }} ({{ st.class }} · {{ st.rollNumber }})</option>
+        </select>
+      </label>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Return Due Date
+        <input type="date" [(ngModel)]="issueDueDate" />
+      </label>
+    </div>
+
+    <div class="modal-actions" style="margin-top:16px">
+      <button type="button" class="btn-secondary" (click)="issueOpen = false">Cancel</button>
+      <button type="button" class="btn-primary" (click)="confirmIssue()">Confirm Issue</button>
+    </div>
+  </div>
+</div>

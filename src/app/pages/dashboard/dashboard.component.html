@@ -1,0 +1,164 @@
+<div class="page-wrap dash-page">
+  <!-- Welcome Header -->
+  <section class="dash-welcome">
+    <div>
+      <div class="dash-kicker">
+        <span class="live-dot"></span>
+        <span>{{ todayLabel }}</span>
+        <span class="sep">·</span>
+        <span>{{ state.profile.academicYear }} {{ state.profile.term }}</span>
+      </div>
+      <h1>{{ greeting }}, {{ firstName }}</h1>
+      <p>Live campus snapshot across enrollment, attendance, exams, and billing.</p>
+    </div>
+
+    <div class="head-actions">
+      <button type="button" class="btn-secondary" (click)="navigate('attendance')">
+        <app-icon name="check-square" [size]="16"></app-icon> Take Attendance
+      </button>
+      <button *ngIf="!isTeacher" type="button" class="btn-primary" (click)="navigate('students')">
+        <app-icon name="plus" [size]="16"></app-icon> Add Student
+      </button>
+    </div>
+  </section>
+
+  <!-- Teacher Banner -->
+  <section *ngIf="isTeacher" class="teacher-banner">
+    <span class="tb-ico"><app-icon name="graduation" [size]="20"></app-icon></span>
+    <div>
+      <strong>Teacher Workspace Active</strong>
+      <small>Scoped to your assigned classes: {{ assignedClasses.join(', ') || 'Class 10A' }}.</small>
+    </div>
+    <button type="button" class="btn-secondary" (click)="navigate('exams')">Open Exams →</button>
+  </section>
+
+  <!-- Live KPI Cards -->
+  <section class="metric-grid">
+    <article class="metric-card" *ngFor="let card of kpiCards" (click)="navigate(card.route)" role="button" tabindex="0">
+      <div class="metric-top">
+        <span>{{ card.title }}</span>
+        <span class="metric-ico" [ngClass]="card.tone">
+          <app-icon [name]="card.icon" [size]="17"></app-icon>
+        </span>
+      </div>
+      <strong>{{ card.value }}</strong>
+      <small>{{ card.meta }}</small>
+    </article>
+  </section>
+
+  <!-- Charts Row -->
+  <section class="dash-charts">
+    <article class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>Weekly Attendance Trend</h2>
+          <p>Live present, late, and absent breakdown from saved attendance logs</p>
+        </div>
+        <span class="status-pill">{{ avgAttendance }}% Avg</span>
+      </div>
+      <div class="chart-box">
+        <canvas baseChart [data]="attendanceChartData" [options]="attendanceChartOptions" type="bar"></canvas>
+      </div>
+    </article>
+
+    <article class="data-panel" *ngIf="!isTeacher">
+      <div class="panel-top">
+        <div>
+          <h2>Fee Collection Status</h2>
+          <p>Real-time status across Term 2 student invoices</p>
+        </div>
+        <button type="button" class="btn-sm" (click)="navigate('fees')">Billing →</button>
+      </div>
+      <div class="chart-box doughnut-box">
+        <canvas baseChart [data]="feeChartData" [options]="feeChartOptions" type="doughnut"></canvas>
+      </div>
+      <div class="fee-summary-row">
+        <div><small>Collected</small><strong>₹{{ feeTotals.paid | number }}</strong></div>
+        <div><small>Pending</small><strong>₹{{ feeTotals.pending | number }}</strong></div>
+        <div class="overdue"><small>Overdue</small><strong>₹{{ feeTotals.overdue | number }}</strong></div>
+      </div>
+    </article>
+
+    <article class="data-panel" *ngIf="isTeacher">
+      <div class="panel-top">
+        <div>
+          <h2>Upcoming Assessments</h2>
+          <p>Your scheduled exams and grading queue</p>
+        </div>
+        <button type="button" class="btn-sm" (click)="navigate('exams')">Gradebook →</button>
+      </div>
+      <div class="mini-list">
+        <div class="mini-row" *ngFor="let ex of upcomingExamsScoped">
+          <span class="avatar violet"><app-icon name="award" [size]="15"></app-icon></span>
+          <div class="mini-copy">
+            <strong>{{ ex.title }}</strong>
+            <small>{{ ex.classKey }} · {{ ex.date }}</small>
+          </div>
+          <span class="status-pill" [ngClass]="ex.status">{{ ex.status | titlecase }}</span>
+        </div>
+        <p *ngIf="upcomingExamsScoped.length === 0" style="padding:18px;text-align:center;font-size:13px;color:var(--ns-muted)">
+          No exams scheduled for your classes yet.
+        </p>
+      </div>
+    </article>
+  </section>
+
+  <!-- Lower Grid: Classes (Admin) + Activity -->
+  <section class="dash-lower" [style.grid-template-columns]="isTeacher ? '1fr' : null">
+    <article class="data-panel" *ngIf="!isTeacher">
+      <div class="panel-top">
+        <div>
+          <h2>Classes at a Glance</h2>
+          <p>Enrollment vs. classroom capacity</p>
+        </div>
+        <button type="button" class="btn-sm" (click)="navigate('classes')">View all →</button>
+      </div>
+      <div class="mini-list">
+        <div class="class-item" *ngFor="let c of classSnapshots">
+          <span class="avatar"><app-icon name="book" [size]="15"></app-icon></span>
+          <div class="mini-copy">
+            <strong>{{ c.classKey }}</strong>
+            <small>{{ c.teacher }}</small>
+          </div>
+          <div class="cap-right">
+            <strong>{{ c.enrolled }} / {{ c.capacity }}</strong>
+            <div class="capacity-track"><i [style.width.%]="c.pct"></i></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="data-panel">
+      <div class="panel-top">
+        <div>
+          <h2>Recent Activity</h2>
+          <p>Latest actions across your campus</p>
+        </div>
+        <button type="button" class="btn-sm" (click)="navigate('notices')">Notices →</button>
+      </div>
+      <div class="mini-list">
+        <div class="mini-row" *ngFor="let act of visibleActivities.slice(0, 5)">
+          <span class="avatar" [ngClass]="act.tone">{{ act.initials }}</span>
+          <div class="mini-copy">
+            <strong>{{ act.title }}</strong>
+            <small>{{ act.detail }}</small>
+          </div>
+          <span class="act-time">{{ act.timestamp }}</span>
+        </div>
+        <p *ngIf="visibleActivities.length === 0" style="padding:18px;text-align:center;font-size:13px;color:var(--ns-muted)">
+          No recent activity for your class yet.
+        </p>
+      </div>
+    </article>
+  </section>
+
+  <!-- Quick Actions Bar -->
+  <section class="quick-bar">
+    <span class="qb-label">Quick Actions</span>
+    <button type="button" (click)="navigate('attendance')"><app-icon name="check-square" [size]="15"></app-icon> Attendance</button>
+    <button type="button" (click)="navigate('exams')"><app-icon name="award" [size]="15"></app-icon> Enter Grades</button>
+    <button type="button" (click)="navigate('timetable')"><app-icon name="clock" [size]="15"></app-icon> Timetable</button>
+    <button *ngIf="!isTeacher" type="button" (click)="navigate('fees')"><app-icon name="wallet" [size]="15"></app-icon> Record Fee</button>
+    <button type="button" (click)="navigate('notices')"><app-icon name="megaphone" [size]="15"></app-icon> Post Notice</button>
+  </section>
+</div>

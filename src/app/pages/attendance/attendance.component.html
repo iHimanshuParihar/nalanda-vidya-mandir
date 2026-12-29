@@ -1,0 +1,449 @@
+<div class="page-wrap att-page">
+  <!-- Header -->
+  <header class="page-head no-print">
+    <div>
+      <span class="page-kicker">
+        {{ isTeacherRole ? (canMarkSelectedClass ? 'Class Teacher · Whole-Day Register' : 'Subject Teacher · View Notice') : 'Whole-Day School Register' }}
+      </span>
+      <h1>Attendance Register</h1>
+      <p *ngIf="isTeacherRole && currentTeacher?.homeroomClass">
+        Class Teacher of <strong>{{ currentTeacher?.homeroomClass }}</strong> — whole-day attendance marked once daily (Present, Late, Half Day, or Absent).
+      </p>
+      <p *ngIf="isTeacherRole && !currentTeacher?.homeroomClass">
+        Only the assigned Class Teacher marks daily whole-day student attendance.
+      </p>
+      <p *ngIf="!isTeacherRole">
+        Official whole-day class register marked by Class Teachers (Present, Late, Half Day, or Absent).
+      </p>
+    </div>
+    <div class="head-actions">
+      <a *ngIf="!isTeacherRole" routerLink="/holidays" class="btn-secondary" style="text-decoration:none">
+        <app-icon name="calendar" [size]="15"></app-icon> Holiday Calendar
+      </a>
+      <button *ngIf="classOptions.length > 0" type="button" class="btn-secondary" (click)="viewMode === 'register' ? printMonthlyRegister() : printDailySheet()">
+        <app-icon name="printer" [size]="15"></app-icon> Print Register
+      </button>
+      <button *ngIf="classOptions.length > 0" type="button" class="btn-secondary" (click)="exportCSV()">
+        <app-icon name="download" [size]="15"></app-icon> Export CSV
+      </button>
+      <button
+        *ngIf="classOptions.length > 0 && viewMode === 'daily'"
+        type="button"
+        class="btn-primary"
+        (click)="saveDaily()"
+        [disabled]="dailyRows.length === 0 || !canMarkSelectedClass || !!selectedDateHoliday || isSelectedDateWeekend"
+      >
+        <app-icon [name]="canMarkSelectedClass ? 'check' : 'lock'" [size]="16"></app-icon>
+        <span>{{ dirty ? 'Save Register' : 'Saved' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Empty State if Subject Teacher is not assigned as Class Teacher -->
+  <section *ngIf="isTeacherRole && classOptions.length === 0" class="data-panel" style="text-align:center;padding:48px 24px">
+    <div style="width:52px;height:52px;border-radius:16px;background:var(--ns-primary-soft);color:var(--ns-primary);display:grid;place-items:center;margin:0 auto 14px">
+      <app-icon name="book" [size]="24"></app-icon>
+    </div>
+    <h2 style="font-size:20px">No Homeroom Class Assigned</h2>
+    <p style="font-size:13.5px;color:var(--ns-muted);max-width:440px;margin:8px auto 0">
+      In this school, whole-day student attendance is taken only by the designated <strong>Class Teacher</strong> for each section. Contact Administration if you should be assigned to a class.
+    </p>
+  </section>
+
+  <ng-container *ngIf="classOptions.length > 0">
+    <!-- Hero Summary Card -->
+    <section class="att-hero">
+      <div class="att-ring-wrap">
+        <svg viewBox="0 0 108 108" class="att-ring" aria-label="Attendance rate ring">
+          <circle cx="54" cy="54" r="44" class="att-ring-track" />
+          <circle
+            cx="54"
+            cy="54"
+            r="44"
+            class="att-ring-fill"
+            [style.stroke-dasharray]="276.46"
+            [style.stroke-dashoffset]="ringDashOffset"
+          />
+        </svg>
+        <div class="att-ring-center">
+          <strong>{{ viewMode === 'register' ? regOverallPct : dailyRate }}%</strong>
+          <span>{{ viewMode === 'register' ? 'Month' : 'Today' }}</span>
+        </div>
+      </div>
+
+      <div class="att-hero-info">
+        <div class="att-hero-top">
+          <span class="att-class-pill">{{ selectedClass }}</span>
+          <span class="att-class-pill">Class Teacher: {{ selectedClassTeacher }}</span>
+          <span class="att-date-text">{{ viewMode === 'register' ? regMonthLabel : formattedDate }}</span>
+          <span class="att-sync-pill" [class.unsaved]="dirty">
+            <span class="dot"></span>
+            {{ dirty ? 'Unsaved changes' : 'Whole-day register' }}
+          </span>
+        </div>
+
+        <div class="att-stat-strip" style="grid-template-columns:repeat(5, minmax(0, 1fr))">
+          <div class="att-stat present"><small>Present</small><strong>{{ presentCount }}</strong></div>
+          <div class="att-stat late"><small>Late</small><strong>{{ lateCount }}</strong></div>
+          <div class="att-stat half"><small>Half Day</small><strong>{{ halfDayCount }}</strong></div>
+          <div class="att-stat absent"><small>Absent</small><strong>{{ absentCount }}</strong></div>
+          <div class="att-stat flagged"><small>Watchlist (&lt;80%)</small><strong>{{ flaggedCount }}</strong></div>
+        </div>
+
+        <div class="att-comp-bar" *ngIf="dailyRows.length > 0" aria-hidden="true">
+          <span class="seg-p" [style.width.%]="(presentCount / dailyRows.length) * 100"></span>
+          <span class="seg-l" [style.width.%]="(lateCount / dailyRows.length) * 100"></span>
+          <span class="seg-h" [style.width.%]="(halfDayCount / dailyRows.length) * 100"></span>
+          <span class="seg-a" [style.width.%]="(absentCount / dailyRows.length) * 100"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls Bar -->
+    <section class="att-controls no-print">
+      <div class="att-ctrl-left">
+        <select [(ngModel)]="selectedClass" (ngModelChange)="onClassChange()" class="att-class-select" style="width:220px!important">
+          <option *ngFor="let c of classOptions" [value]="c.classKey">{{ c.classKey }} — {{ c.roleTag }}</option>
+        </select>
+
+        <div class="ns-tabs">
+          <button type="button" [class.active]="viewMode === 'register'" (click)="viewMode = 'register'; rebuildMonthlyRegister()">
+            Monthly Register
+          </button>
+          <button type="button" [class.active]="viewMode === 'daily'" (click)="viewMode = 'daily'; loadDailyRows()">
+            Daily Sheet
+          </button>
+        </div>
+      </div>
+
+      <div class="att-ctrl-right">
+        <ng-container *ngIf="viewMode === 'register'">
+          <div class="month-stepper">
+            <button type="button" (click)="shiftRegMonth(-1)" aria-label="Previous month">‹</button>
+            <strong>{{ regMonthLabel }}</strong>
+            <button type="button" (click)="shiftRegMonth(1)" aria-label="Next month">›</button>
+          </div>
+          <button type="button" class="btn-primary" (click)="openDaySheet(selectedDate)">
+            <app-icon name="check-square" [size]="15"></app-icon> Mark Today
+          </button>
+        </ng-container>
+
+        <ng-container *ngIf="viewMode === 'daily'">
+          <div class="att-date-stepper">
+            <button type="button" (click)="shiftDate(-1)" aria-label="Previous day">‹</button>
+            <input type="date" [(ngModel)]="selectedDate" (ngModelChange)="loadDailyRows()" aria-label="Select date" />
+            <button type="button" (click)="shiftDate(1)" aria-label="Next day">›</button>
+          </div>
+          <button *ngIf="!isToday" type="button" class="btn-sm" (click)="goToday()">Today</button>
+          <button *ngIf="canMarkSelectedClass && !selectedDateHoliday && !isSelectedDateWeekend" type="button" class="btn-secondary" (click)="markAll('present')">All Present</button>
+          <button *ngIf="canMarkSelectedClass && !selectedDateHoliday && !isSelectedDateWeekend" type="button" class="btn-secondary" (click)="markAll('half-day')">All Half Day</button>
+        </ng-container>
+      </div>
+    </section>
+
+    <!-- MONTHLY SCHOOL REGISTER (DEFAULT) -->
+    <section *ngIf="viewMode === 'register'" class="data-panel reg-shell">
+      <div class="reg-head">
+        <div>
+          <h2>{{ selectedClass }} — Attendance Register</h2>
+          <p>
+            {{ regMonthLabel }} · {{ regRows.length }} Students · Monthly Avg:
+            <strong style="color:#c7ee9e">{{ regOverallPct }}%</strong>
+            · Click any day cell to cycle <strong>P → L → H → A</strong>, or click a day number to open the full Daily Sheet
+          </p>
+        </div>
+        <div class="reg-head-actions">
+          <button *ngIf="!isTeacherRole" type="button" class="btn-reg" (click)="openHolidayModal()">
+            <app-icon name="calendar" [size]="14"></app-icon> Mark Holiday
+          </button>
+          <button type="button" class="btn-reg" (click)="exportCSV()">
+            <app-icon name="download" [size]="14"></app-icon> CSV
+          </button>
+          <button type="button" class="btn-reg" (click)="printMonthlyRegister()">
+            <app-icon name="printer" [size]="14"></app-icon> Print Register
+          </button>
+        </div>
+      </div>
+
+      <div class="reg-scroll">
+        <table class="reg-table">
+          <thead>
+            <tr>
+              <th class="col-roll">Roll No</th>
+              <th class="col-name">Student Name</th>
+              <th
+                *ngFor="let d of regDays"
+                [class.is-sun]="d.isWeekend"
+                [class.is-holiday]="!!d.holidayTitle"
+                [class.is-today]="d.isToday"
+                [style.cursor]="d.isWeekend ? 'default' : 'pointer'"
+                [title]="d.holidayTitle ? 'Holiday: ' + d.holidayTitle : (d.isWeekend ? d.weekendLabel + ' Holiday' : 'Open Daily Sheet for ' + d.date)"
+                (click)="!d.isWeekend && (d.holidayTitle ? openHolidayModal(d.date) : openDaySheet(d.date))"
+              >
+                {{ d.day }}<small>{{ d.weekday }}</small>
+              </th>
+              <th class="sum-p">P</th>
+              <th class="sum-l">L</th>
+              <th class="sum-h">H</th>
+              <th class="sum-a">A</th>
+              <th class="sum-pct">%</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of regRows">
+              <td class="col-roll" [class.low-row]="r.pct > 0 && r.pct < 80">
+                <strong style="font-size:11.5px;color:var(--ns-ink-soft)">{{ r.student.rollNumber }}</strong>
+              </td>
+              <td class="col-name">
+                <button type="button" class="reg-name-btn" (click)="openHistory(r.student)">
+                  <strong>{{ r.student.name }}</strong>
+                  <small>
+                    {{ r.student.parentName }}
+                    <span *ngIf="r.pct > 0 && r.pct < 80" style="color:#b64035;font-weight:700"> · LOW</span>
+                  </small>
+                </button>
+              </td>
+              <td *ngFor="let c of r.cells" [class.is-sun]="c.isWeekend" [class.is-holiday]="!!c.holidayTitle" [class.is-today]="c.isToday">
+                <span *ngIf="c.isWeekend" title="Sat/Sun Holiday">S</span>
+                <span *ngIf="c.holidayTitle" [title]="'Holiday: ' + c.holidayTitle">HO</span>
+                <button
+                  *ngIf="!c.isWeekend && !c.holidayTitle"
+                  type="button"
+                  class="reg-mark"
+                  [ngClass]="c.status"
+                  [title]="c.tooltip"
+                  (click)="cycleRegisterCell(r, c.date, c.status)"
+                >{{ shortMark(c.status) }}</button>
+              </td>
+              <td class="sum-cell p">{{ r.present }}</td>
+              <td class="sum-cell l">{{ r.late }}</td>
+              <td class="sum-cell h">{{ r.halfDay }}</td>
+              <td class="sum-cell a">{{ r.absent }}</td>
+              <td class="sum-cell pct" [class.low]="r.pct > 0 && r.pct < 80">{{ r.pct }}%</td>
+            </tr>
+            <tr *ngIf="regRows.length === 0">
+              <td [attr.colspan]="regDays.length + 7" class="empty-cell">No students enrolled in {{ selectedClass }}.</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td class="col-total-label" colspan="2">Daily Present (H = 0.5)</td>
+              <td *ngFor="let tot of regDailyTotals">{{ tot }}</td>
+              <td colspan="5" style="background:#e5ece2;color:#173d2c">{{ regOverallPct }}% Avg</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="reg-legend">
+        <div class="reg-legend-items">
+          <span><b class="reg-mark present">P</b> Present (1)</span>
+          <span><b class="reg-mark late">L</b> Late (1)</span>
+          <span><b class="reg-mark half-day">H</b> Half Day (0.5)</span>
+          <span><b class="reg-mark absent">A</b> Absent (0)</span>
+          <span><b class="reg-mark holiday">HO</b> Holiday</span>
+          <span><b class="reg-mark" style="background:#f2ebe8;color:#9e6658">S</b> Sat / Sun</span>
+          <span><b class="reg-mark">·</b> Not Marked</span>
+        </div>
+        <span style="color:var(--ns-muted)">Tip: Click any cell to cycle status instantly, or click a name for full history.</span>
+      </div>
+    </section>
+
+    <!-- DAILY SHEET (WHOLE-DAY ROLL CALL) -->
+    <div
+      *ngIf="viewMode === 'daily' && (selectedDateHoliday || isSelectedDateWeekend)"
+      class="data-panel no-print"
+      style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 20px;background:#fdf4e2;border-color:#edd095;color:#855209"
+    >
+      <div>
+        <strong style="font-size:14.5px">
+          {{ selectedDateHoliday ? 'Whole-Day Holiday: ' + selectedDateHoliday.title : 'Weekend Holiday (Sat / Sun)' }}
+        </strong>
+        <div style="font-size:12.5px;opacity:.9">
+          {{ selectedDate }} is excluded from attendance % calculations.
+          <span *ngIf="selectedDateHoliday"> Marked by {{ selectedDateHoliday.markedBy }}.</span>
+        </div>
+      </div>
+      <button *ngIf="selectedDateHoliday && !isTeacherRole" type="button" class="btn-sm danger" (click)="removeHoliday(selectedDate)">
+        Remove Holiday
+      </button>
+    </div>
+
+    <section *ngIf="viewMode === 'daily'" class="data-panel att-panel">
+      <div class="att-panel-bar no-print">
+        <div class="ns-tabs">
+          <button type="button" [class.active]="statusFilter === 'all'" (click)="statusFilter = 'all'">All <b>{{ dailyRows.length }}</b></button>
+          <button type="button" [class.active]="statusFilter === 'present'" (click)="statusFilter = 'present'">Present <b>{{ presentCount }}</b></button>
+          <button type="button" [class.active]="statusFilter === 'late'" (click)="statusFilter = 'late'">Late <b>{{ lateCount }}</b></button>
+          <button type="button" [class.active]="statusFilter === 'half-day'" (click)="statusFilter = 'half-day'">Half Day <b>{{ halfDayCount }}</b></button>
+          <button type="button" [class.active]="statusFilter === 'absent'" (click)="statusFilter = 'absent'">Absent <b>{{ absentCount }}</b></button>
+        </div>
+        <label class="att-search">
+          <app-icon name="search" [size]="15"></app-icon>
+          <input [(ngModel)]="searchText" placeholder="Find student or roll no..." />
+        </label>
+      </div>
+
+      <div class="table-scroll">
+        <table class="att-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Last 5 Days</th>
+              <th>Term %</th>
+              <th>Whole-Day Status ({{ selectedDate }})</th>
+              <th>Remarks</th>
+              <th class="no-print">Log</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of filteredDailyRows" [class]="'row-' + r.status">
+              <td>
+                <div class="person-cell">
+                  <span class="avatar" [ngClass]="r.status === 'absent' ? 'rose' : r.status === 'late' ? 'amber' : r.status === 'half-day' ? 'violet' : ''">
+                    {{ initials(r.student.name) }}
+                  </span>
+                  <div>
+                    <strong class="stu-name">
+                      {{ r.student.name }}
+                      <span *ngIf="r.overallPct < 80" class="flag-tag">Low</span>
+                    </strong>
+                    <small>Roll {{ r.student.rollNumber }} · {{ r.student.parentName }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="dot-strip">
+                  <span *ngFor="let d of r.recentDots" class="day-dot" [ngClass]="d.status" [title]="d.date + ': ' + statusLabel(d.status)">{{ d.label }}</span>
+                </div>
+              </td>
+              <td>
+                <div class="pct-cell">
+                  <strong [class.warn]="r.overallPct < 80">{{ r.overallPct }}%</strong>
+                  <div class="capacity-track" style="width:68px">
+                    <i [style.width.%]="r.overallPct" [style.background]="r.overallPct < 80 ? '#c44b3f' : '#21513b'"></i>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="seg-toggle" [class.disabled]="!canMarkSelectedClass">
+                  <button type="button" class="seg-btn p" [disabled]="!canMarkSelectedClass" [class.active]="r.status === 'present'" (click)="setStatus(r, 'present')">Present</button>
+                  <button type="button" class="seg-btn l" [disabled]="!canMarkSelectedClass" [class.active]="r.status === 'late'" (click)="setStatus(r, 'late')">Late</button>
+                  <button type="button" class="seg-btn h" [disabled]="!canMarkSelectedClass" [class.active]="r.status === 'half-day'" (click)="setStatus(r, 'half-day')">Half Day</button>
+                  <button type="button" class="seg-btn a" [disabled]="!canMarkSelectedClass" [class.active]="r.status === 'absent'" (click)="setStatus(r, 'absent')">Absent</button>
+                </div>
+              </td>
+              <td>
+                <input
+                  [(ngModel)]="r.remarks"
+                  [disabled]="!canMarkSelectedClass"
+                  (ngModelChange)="markRemarksChanged()"
+                  placeholder="e.g. Left at recess (parent note)..."
+                  class="att-remark-input"
+                />
+              </td>
+              <td class="no-print">
+                <button type="button" class="btn-sm" (click)="openHistory(r.student)">History</button>
+              </td>
+            </tr>
+            <tr *ngIf="filteredDailyRows.length === 0">
+              <td colspan="6" class="empty-cell">No students match this filter.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Floating Save Bar -->
+    <div *ngIf="dirty && viewMode === 'daily' && canMarkSelectedClass" class="att-save-bar no-print">
+      <div>
+        <strong>Unsaved register — {{ selectedClass }} ({{ selectedDate }})</strong>
+        <span>{{ presentCount }} Present · {{ lateCount }} Late · {{ halfDayCount }} Half Day · {{ absentCount }} Absent</span>
+      </div>
+      <div class="att-save-actions">
+        <button type="button" class="btn-secondary" (click)="loadDailyRows()">Discard</button>
+        <button type="button" class="btn-primary" (click)="saveDaily()"><app-icon name="check" [size]="15"></app-icon> Save Register</button>
+      </div>
+    </div>
+  </ng-container>
+</div>
+
+<!-- Student Whole-Day Attendance History Modal -->
+<div *ngIf="historyOpen && selectedHistoryStudent" class="modal-backdrop" (click)="historyOpen = false">
+  <div class="modal-card" style="max-width:560px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ selectedHistoryStudent.class }} · Roll {{ selectedHistoryStudent.rollNumber }}</span>
+        <h2>{{ selectedHistoryStudent.name }}</h2>
+        <p>Whole-day attendance history ({{ selectedHistoryStudent.parentPhone }})</p>
+      </div>
+      <button type="button" class="close-button" (click)="historyOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div class="hist-list">
+      <div *ngFor="let log of selectedHistoryLogs.slice(0, 31)" class="hist-row">
+        <div>
+          <strong>{{ log.date }}</strong>
+          <small>Marked by {{ log.markedBy }}<span *ngIf="log.remarks"> · {{ log.remarks }}</span></small>
+        </div>
+        <span class="status-pill" [ngClass]="log.status">{{ statusLabel(log.status) }}</span>
+      </div>
+      <p *ngIf="selectedHistoryLogs.length === 0" class="empty-cell">No attendance history logged yet.</p>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" (click)="historyOpen = false">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Whole-Day Holiday Modal (Admin Only) -->
+<div *ngIf="holidayModalOpen && !isTeacherRole" class="modal-backdrop" (click)="holidayModalOpen = false">
+  <div class="modal-card" style="max-width:480px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Sat &amp; Sun are automatic weekly holidays</span>
+        <h2>Mark Whole-Day Holiday</h2>
+        <p>Declare a whole-day holiday (excluded from attendance %).</p>
+      </div>
+      <button type="button" class="close-button" (click)="holidayModalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Date
+        <input type="date" [(ngModel)]="holidayDate" />
+      </label>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Holiday Reason / Name
+        <input [(ngModel)]="holidayTitle" placeholder="e.g. Diwali, Heavy Rain, School Annual Day..." />
+      </label>
+
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button *ngFor="let p of holidayPresets" type="button" class="btn-sm" (click)="holidayTitle = p">{{ p }}</button>
+      </div>
+
+      <button type="button" class="btn-primary" (click)="saveHoliday()">
+        <app-icon name="calendar" [size]="15"></app-icon> Declare Holiday
+      </button>
+
+      <div *ngIf="state.holidays.length > 0" style="border-top:1px solid var(--ns-border);padding-top:12px">
+        <strong style="font-size:12px;color:var(--ns-muted);display:block;margin-bottom:8px">Declared Holidays ({{ state.holidays.length }})</strong>
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto">
+          <div *ngFor="let h of state.holidays" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#fdf4e2;border:1px solid #eed29a">
+            <div>
+              <strong style="font-size:12.5px;color:#855209">{{ h.title }}</strong>
+              <div style="font-size:11px;color:#9f6c22">{{ h.date }} · by {{ h.markedBy }}</div>
+            </div>
+            <button type="button" class="btn-sm danger" (click)="removeHoliday(h.date)">Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions" style="margin-top:14px">
+      <button type="button" class="btn-secondary" (click)="holidayModalOpen = false">Done</button>
+    </div>
+  </div>
+</div>

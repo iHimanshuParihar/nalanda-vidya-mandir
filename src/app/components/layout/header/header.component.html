@@ -1,0 +1,53 @@
+<div>
+  <div class="flex items-center space-x-4">
+    <span class="ui-icon" aria-hidden="true">{{ isCollapsed ? 'menu-unfold' : 'menu-fold' }}</span>
+
+    <div>
+      <div>
+        <span class="ui-icon" aria-hidden="true">•</span>
+        <span>Home</span>
+      </div>
+      <div>
+        <span class="capitalize">{{ currentPage }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex items-center space-x-4">
+    <div class="flex items-center">
+      <input type="text" placeholder="Search..." />
+    </div>
+
+    <div class="relative cursor-pointer">
+      <div>
+        <span class="ui-icon" aria-hidden="true">♧</span>
+      </div>
+    </div>
+
+    <div
+      class="flex items-center space-x-2 cursor-pointer p-2 rounded-lg hover:bg-gray-50"
+    >
+      <span class="avatar">•</span>
+      <span class="text-sm font-medium hidden md:block">John Admin</span>
+      <span class="ui-icon" aria-hidden="true">⌄</span>
+    </div>
+
+    <div>
+      <ul>
+        <li>
+          <span class="ui-icon" aria-hidden="true">◉</span>
+          <span>Profile</span>
+        </li>
+        <li>
+          <span class="ui-icon" aria-hidden="true">⚙</span>
+          <span>Settings</span>
+        </li>
+        <li class="menu-divider"></li>
+        <li>
+          <span class="ui-icon" aria-hidden="true">•</span>
+          <span>Logout</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>

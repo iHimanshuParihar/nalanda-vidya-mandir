@@ -1,0 +1,97 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Campus Communication</span>
+      <h1>Notices &amp; Events</h1>
+      <p>Publish announcements, exam circulars, holidays, and upcoming school events.</p>
+    </div>
+    <div class="head-actions">
+      <button *ngIf="isAdmin" type="button" class="btn-primary" (click)="modalOpen = true">
+        <app-icon name="plus" [size]="16"></app-icon> Publish Notice
+      </button>
+      <span *ngIf="!isAdmin" class="status-pill neutral">Read Only · Managed by Admin</span>
+    </div>
+  </header>
+
+  <div class="ns-tabs">
+    <button
+      *ngFor="let c of categories"
+      type="button"
+      [class.active]="categoryFilter === c"
+      (click)="categoryFilter = c"
+    >{{ c }}</button>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px">
+    <article
+      *ngFor="let n of filtered"
+      class="data-panel"
+      [style.border-color]="n.pinned ? 'var(--ns-primary)' : 'var(--ns-border)'"
+      style="display:flex;flex-direction:column;gap:12px"
+    >
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="status-pill" [ngClass]="categoryTone(n.category)">{{ n.category }}</span>
+          <span class="status-pill neutral">{{ n.audience }}</span>
+        </div>
+        <span *ngIf="n.pinned" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--ns-primary)">
+          <app-icon name="pin" [size]="13"></app-icon> Pinned
+        </span>
+      </div>
+
+      <div>
+        <h2 style="font-size:18px;margin-bottom:6px">{{ n.title }}</h2>
+        <p style="font-size:13.5px;line-height:1.6;color:var(--ns-ink-soft)">{{ n.content }}</p>
+      </div>
+
+      <div *ngIf="n.eventDate" style="display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;background:var(--ns-bg-soft);font-size:12.5px;font-weight:600;color:var(--ns-primary);align-self:flex-start">
+        <app-icon name="calendar" [size]="14"></app-icon> Event Date: {{ n.eventDate }}
+      </div>
+
+      <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--ns-border);display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <small style="color:var(--ns-muted)">{{ n.author }} · {{ n.date }}</small>
+        <div *ngIf="isAdmin" class="action-row">
+          <button type="button" class="btn-sm" (click)="togglePin(n)">{{ n.pinned ? 'Unpin' : 'Pin' }}</button>
+          <button type="button" class="btn-sm danger" (click)="remove(n)">Delete</button>
+        </div>
+      </div>
+    </article>
+  </div>
+</div>
+
+<!-- Publish Notice Modal -->
+<div *ngIf="modalOpen" class="modal-backdrop" (click)="modalOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Campus Board</span>
+        <h2>Publish New Notice</h2>
+      </div>
+      <button type="button" class="close-button" (click)="modalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <form class="modal-form" [formGroup]="form" (ngSubmit)="publish()">
+      <label class="wide">Headline<input formControlName="title" placeholder="e.g. Annual Sports Day Registration" /></label>
+      <label>Category
+        <select formControlName="category">
+          <option *ngFor="let c of categories.slice(1)" [value]="c">{{ c }}</option>
+        </select>
+      </label>
+      <label>Audience
+        <select formControlName="audience">
+          <option *ngFor="let a of audiences" [value]="a">{{ a }}</option>
+        </select>
+      </label>
+      <label>Event Date (optional)<input type="date" formControlName="eventDate" /></label>
+      <label style="flex-direction:row;align-items:center;gap:10px;padding-top:22px">
+        <input type="checkbox" role="switch" formControlName="pinned" /> Pin to top of board
+      </label>
+      <label class="wide">Message<textarea rows="4" formControlName="content" placeholder="Write the full announcement details..."></textarea></label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="modalOpen = false">Cancel</button>
+        <button type="submit" class="btn-primary">Publish Notice</button>
+      </div>
+    </form>
+  </div>
+</div>

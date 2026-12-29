@@ -1,0 +1,193 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Administration Only · Syncs with Registers</span>
+      <h1>Holiday Calendar</h1>
+      <p>Declare whole-day school holidays here. Saturday &amp; Sunday are automatic weekly holidays. Every change immediately reflects in Student Attendance Registers and Faculty Attendance Calendars.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn-secondary" (click)="exportHolidaysCSV()">
+        <app-icon name="download" [size]="15"></app-icon> Export CSV
+      </button>
+      <button type="button" class="btn-primary" (click)="openDayModal()">
+        <app-icon name="plus" [size]="16"></app-icon> Mark Holiday
+      </button>
+    </div>
+  </header>
+
+  <section class="metric-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr))">
+    <article class="metric-card">
+      <div class="metric-top"><span>Working Days ({{ monthLabel }})</span><span class="metric-ico"><app-icon name="check-square" [size]="16"></app-icon></span></div>
+      <strong>{{ monthStats.working }}</strong>
+      <small>Counted toward attendance %</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Sat / Sun Weekends</span><span class="metric-ico rose"><app-icon name="calendar" [size]="16"></app-icon></span></div>
+      <strong>{{ monthStats.weekends }}</strong>
+      <small>Automatic weekly holidays</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Declared Holidays</span><span class="metric-ico amber"><app-icon name="award" [size]="16"></app-icon></span></div>
+      <strong>{{ monthStats.declared }}</strong>
+      <small>{{ state.holidays.length }} total across the year</small>
+    </article>
+  </section>
+
+  <!-- Main Calendar -->
+  <section class="data-panel mcal-wrap">
+    <div class="mcal-head">
+      <div class="mcal-teacher-meta">
+        <div>
+          <h2>{{ monthLabel }} — School Holiday Calendar</h2>
+          <p>Click any working day (Mon–Fri) to mark or edit a whole-day school holiday</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-sm" (click)="goCurrentMonth()">Today</button>
+        <div class="month-stepper">
+          <button type="button" (click)="shiftMonth(-1)" aria-label="Previous month">‹</button>
+          <strong>{{ monthLabel }}</strong>
+          <button type="button" (click)="shiftMonth(1)" aria-label="Next month">›</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mcal-dow">
+      <div>Sun</div>
+      <div>Mon</div>
+      <div>Tue</div>
+      <div>Wed</div>
+      <div>Thu</div>
+      <div>Fri</div>
+      <div>Sat</div>
+    </div>
+
+    <div class="mcal-grid">
+      <ng-container *ngFor="let c of calCells">
+        <div *ngIf="c.empty" class="mcal-cell is-empty"></div>
+
+        <div *ngIf="!c.empty && c.isWeekend" class="mcal-cell is-sun">
+          <div class="mcal-cell-top">
+            <span class="mcal-day-num" style="color:#9e6658">{{ c.day }}</span>
+            <span *ngIf="c.isToday" class="mcal-today-tag">Today</span>
+          </div>
+          <span class="mcal-badge sunday">{{ c.weekendLabel }}</span>
+          <span class="mcal-meta">Weekly Holiday</span>
+        </div>
+
+        <button
+          *ngIf="!c.empty && !c.isWeekend && c.holiday as hol"
+          type="button"
+          class="mcal-cell is-holiday"
+          [class.is-today]="c.isToday"
+          (click)="openDayModal(c)"
+        >
+          <div class="mcal-cell-top">
+            <span class="mcal-day-num" style="color:#8a5610">{{ c.day }}</span>
+            <span *ngIf="c.isToday" class="mcal-today-tag">Today</span>
+          </div>
+          <span class="mcal-badge holiday">Holiday</span>
+          <span class="mcal-meta">{{ hol.title }}</span>
+        </button>
+
+        <button
+          *ngIf="!c.empty && !c.isWeekend && !c.holiday"
+          type="button"
+          class="mcal-cell"
+          [class.is-today]="c.isToday"
+          (click)="openDayModal(c)"
+        >
+          <div class="mcal-cell-top">
+            <span class="mcal-day-num">{{ c.day }}</span>
+            <span *ngIf="c.isToday" class="mcal-today-tag">Today</span>
+          </div>
+          <span class="mcal-meta" style="color:#8f9d94">Working day</span>
+          <span class="mcal-meta" style="color:var(--ns-primary);font-weight:600">+ Mark Holiday</span>
+        </button>
+      </ng-container>
+    </div>
+  </section>
+
+  <!-- Declared Holidays List -->
+  <section class="data-panel">
+    <div class="panel-top">
+      <div>
+        <h2>Declared School Holidays ({{ state.holidays.length }})</h2>
+        <p>Automatically reflected as <strong>HO</strong> in Student Attendance Registers &amp; Faculty Monthly Registers</p>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Holiday Name / Reason</th>
+            <th>Declared By</th>
+            <th>Status</th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let h of sortedHolidays">
+            <td><strong>{{ h.date }}</strong></td>
+            <td><strong>{{ h.title }}</strong></td>
+            <td>{{ h.markedBy }}</td>
+            <td><span class="status-pill pending">Active in Registers</span></td>
+            <td style="text-align:right">
+              <div class="action-row" style="justify-content:flex-end">
+                <button type="button" class="btn-sm" (click)="openEditHoliday(h)">Edit</button>
+                <button type="button" class="btn-sm danger" (click)="removeHoliday(h.date)">Remove</button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="sortedHolidays.length === 0">
+            <td colspan="5" class="empty-cell">No custom holidays declared yet. Click any date on the calendar above to add one.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Declare / Edit Holiday Modal -->
+<div *ngIf="modalOpen" class="modal-backdrop" (click)="modalOpen = false">
+  <div class="modal-card" style="max-width:460px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Admin Holiday Calendar</span>
+        <h2>{{ editExists ? 'Edit School Holiday' : 'Mark Whole-Day Holiday' }}</h2>
+        <p>Excluded from attendance % across all classes and staff registers.</p>
+      </div>
+      <button type="button" class="close-button" (click)="modalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:13px">
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Date
+        <input type="date" [(ngModel)]="editDate" (ngModelChange)="onEditDateChange()" />
+      </label>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Holiday Name / Reason
+        <input [(ngModel)]="editTitle" placeholder="e.g. Diwali, Republic Day, Heavy Rain..." />
+      </label>
+
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button *ngFor="let p of presets" type="button" class="btn-sm" (click)="editTitle = p">{{ p }}</button>
+      </div>
+    </div>
+
+    <div class="modal-actions" style="margin-top:16px;justify-content:space-between">
+      <div>
+        <button *ngIf="editExists" type="button" class="btn-sm danger" (click)="removeHoliday(editDate)">Remove Holiday</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-secondary" (click)="modalOpen = false">Cancel</button>
+        <button type="button" class="btn-primary" (click)="saveHoliday()">
+          {{ editExists ? 'Update Holiday' : 'Declare Holiday' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,109 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">Academic Structure</span>
+      <h1>Classes &amp; Sections</h1>
+      <p>Manage classrooms, homeroom faculty, seating capacity, and real-time student enrollment.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn-primary" (click)="openAdd()">
+        <app-icon name="plus" [size]="16"></app-icon> Create Class
+      </button>
+    </div>
+  </header>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <div class="metric-top"><span>Total Classes</span><span class="metric-ico"><app-icon name="book" [size]="16"></app-icon></span></div>
+      <strong>{{ state.classes.length }}</strong>
+      <small>Active sections</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Enrolled Students</span><span class="metric-ico blue"><app-icon name="users" [size]="16"></app-icon></span></div>
+      <strong>{{ state.students.length }}</strong>
+      <small>Live count from roster</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Total Capacity</span><span class="metric-ico violet"><app-icon name="graduation" [size]="16"></app-icon></span></div>
+      <strong>{{ totalCapacity }}</strong>
+      <small>Campus seat limit</small>
+    </article>
+    <article class="metric-card">
+      <div class="metric-top"><span>Available Seats</span><span class="metric-ico amber"><app-icon name="check" [size]="16"></app-icon></span></div>
+      <strong>{{ totalCapacity - state.students.length }}</strong>
+      <small>Open for admission</small>
+    </article>
+  </section>
+
+  <section class="filter-bar" style="grid-template-columns:1fr auto">
+    <input [(ngModel)]="searchText" placeholder="Search class, teacher, or room..." />
+    <button type="button" class="btn-secondary" (click)="searchText=''">Reset</button>
+  </section>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px">
+    <article *ngFor="let c of filtered" class="data-panel" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+        <div>
+          <span class="page-kicker">{{ c.room }}</span>
+          <h2 style="font-size:20px;margin-top:2px">{{ c.classKey }}</h2>
+          <p style="font-size:13px;color:var(--ns-muted);margin-top:2px">{{ c.subject }}</p>
+        </div>
+        <span class="status-pill" [ngClass]="c.status">{{ c.status | titlecase }}</span>
+      </div>
+
+      <p style="font-size:13px;line-height:1.55;color:var(--ns-ink-soft)">{{ c.description || 'Core academic section.' }}</p>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+        <span style="color:var(--ns-muted)">Class Teacher</span>
+        <strong>{{ c.teacher }}</strong>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px">
+          <span style="color:var(--ns-muted)">Enrollment</span>
+          <strong>{{ enrolledCount(c.classKey) }} / {{ c.capacity }} ({{ capPct(c) }}%)</strong>
+        </div>
+        <div class="capacity-track" style="width:100%"><i [style.width.%]="capPct(c)"></i></div>
+      </div>
+
+      <div class="action-row" style="margin-top:auto;padding-top:10px;border-top:1px solid var(--ns-border)">
+        <button type="button" class="btn-sm" (click)="openEdit(c)">Edit</button>
+        <button type="button" class="btn-sm danger" (click)="remove(c)">Delete</button>
+      </div>
+    </article>
+  </div>
+</div>
+
+<div *ngIf="modalOpen" class="modal-backdrop" (click)="modalOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Academic Setup</span>
+        <h2>{{ editMode ? 'Edit Class' : 'Create New Class' }}</h2>
+      </div>
+      <button type="button" class="close-button" (click)="modalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <form class="modal-form" [formGroup]="form" (ngSubmit)="save()">
+      <label>Grade Name<input formControlName="name" placeholder="Grade 10" /></label>
+      <label>Section<input formControlName="section" placeholder="A" /></label>
+      <label>Focus Subject<input formControlName="subject" placeholder="Mathematics & Science" /></label>
+      <label>Class Teacher
+        <select formControlName="teacher">
+          <option *ngFor="let t of state.teachers" [value]="t.name">{{ t.name }}</option>
+        </select>
+      </label>
+      <label>Room<input formControlName="room" placeholder="Room 104" /></label>
+      <label>Capacity<input type="number" formControlName="capacity" /></label>
+      <label>Status
+        <select formControlName="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      </label>
+      <label class="wide">Description<textarea rows="2" formControlName="description"></textarea></label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="modalOpen = false">Cancel</button>
+        <button type="submit" class="btn-primary">{{ editMode ? 'Save Changes' : 'Create Class' }}</button>
+      </div>
+    </form>
+  </div>
+</div>

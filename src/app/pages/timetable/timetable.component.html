@@ -1,0 +1,330 @@
+<div class="page-wrap">
+  <header class="page-head">
+    <div>
+      <span class="page-kicker">{{ isAdmin ? 'Admin Scheduling' : 'Read-Only Schedule' }}</span>
+      <h1>Class Timetable</h1>
+      <p *ngIf="isAdmin">Schedule periods across Mon–Sat with automatic teacher &amp; room conflict detection.</p>
+      <p *ngIf="!isAdmin">View your teaching lectures across classes or any class timetable. Only Admin can modify schedules.</p>
+    </div>
+    <div class="head-actions">
+      <div *ngIf="!isAdmin" class="ns-tabs">
+        <button type="button" [class.active]="viewMineOnly" (click)="viewMineOnly = true">My Lectures</button>
+        <button type="button" [class.active]="!viewMineOnly" (click)="viewMineOnly = false">Class Timetable</button>
+      </div>
+      <select *ngIf="!viewMineOnly" [(ngModel)]="selectedClass" style="width:154px">
+        <option *ngFor="let ck of availableClasses" [value]="ck">{{ ck }}</option>
+      </select>
+      <button *ngIf="!isAdmin" type="button" class="btn-secondary" (click)="openSubModal('borrow')">
+        <app-icon name="book" [size]="15"></app-icon> Borrow / Cover Slot
+      </button>
+      <button *ngIf="isAdmin" type="button" class="btn-secondary" (click)="openBroadcastModal()">
+        <app-icon name="megaphone" [size]="15"></app-icon> Notify Free Teachers
+      </button>
+      <button type="button" class="btn-secondary" (click)="print()"><app-icon name="printer" [size]="15"></app-icon> Print Timetable</button>
+      <button *ngIf="isAdmin" type="button" class="btn-primary" (click)="openAddSlot()"><app-icon name="plus" [size]="16"></app-icon> Add Period</button>
+    </div>
+  </header>
+
+  <section class="data-panel">
+    <div class="panel-top">
+      <div>
+        <h2>{{ viewMineOnly && currentTeacher ? currentTeacher.name + ' — My Teaching Schedule' : selectedClass + ' — Weekly Schedule' }}</h2>
+        <p>
+          {{ activeSlots.length }} scheduled periods
+          <span *ngIf="isAdmin"> · Click any empty slot to assign a lecture</span>
+          <span *ngIf="!isAdmin"> · Managed by Administration (View Only)</span>
+        </p>
+      </div>
+      <span *ngIf="!isAdmin" class="status-pill neutral">View Only</span>
+    </div>
+
+    <div class="table-scroll">
+      <table style="min-width:900px;border-collapse:separate;border-spacing:6px">
+        <thead>
+          <tr>
+            <th style="width:110px;border-radius:10px">Period</th>
+            <th *ngFor="let day of days" style="border-radius:10px;text-align:center">{{ day }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of periods">
+            <td style="background:var(--ns-bg-soft);border-radius:10px;border:0;font-weight:700;color:var(--ns-ink)">
+              <div>P{{ p.num }}</div>
+              <small style="font-weight:500;color:var(--ns-muted);font-size:11px">{{ p.time }}</small>
+            </td>
+            <td *ngFor="let day of days" style="padding:0;border:0;vertical-align:top">
+              <div
+                *ngIf="slotAt(day, p.num) as slot; else emptySlot"
+                [style.background]="toneBg(slot.tone)"
+                [style.color]="toneText(slot.tone)"
+                style="border-radius:12px;padding:10px;min-height:74px;display:flex;flex-direction:column;gap:3px;position:relative"
+              >
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px">
+                  <strong style="font-size:13px">{{ slot.subject }}</strong>
+                  <button
+                    *ngIf="isAdmin"
+                    type="button"
+                    (click)="removeSlot(slot)"
+                    style="border:0;background:rgba(255,255,255,.65);color:inherit;border-radius:6px;width:20px;height:20px;display:grid;place-items:center;padding:0;font-size:12px"
+                    title="Remove period"
+                  >×</button>
+                </div>
+                <span style="font-size:11.5px;opacity:.9">{{ viewMineOnly ? slot.classKey : slot.teacher }}</span>
+                <small style="font-size:10.5px;opacity:.75">{{ slot.room }}</small>
+              </div>
+              <ng-template #emptySlot>
+                <button
+                  *ngIf="isAdmin"
+                  type="button"
+                  (click)="openAddSlot(day, p.num)"
+                  style="width:100%;min-height:74px;border-radius:12px;border:1px dashed var(--ns-border-strong);background:transparent;color:#a0aca3;font-size:12px;font-weight:600"
+                >+ Assign</button>
+                <div *ngIf="!isAdmin" style="min-height:74px;display:grid;place-items:center;color:#c0c8c2;font-size:12px">—</div>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Add Period Modal (Admin Only) -->
+<div *ngIf="modalOpen && isAdmin" class="modal-backdrop" (click)="modalOpen = false">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ selectedClass }}</span>
+        <h2>Assign Period Slot</h2>
+      </div>
+      <button type="button" class="close-button" (click)="modalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <!-- Real-Time Availability Check Banner -->
+    <div
+      *ngIf="teacherConflict as tc"
+      style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin-bottom:14px;border-radius:12px;background:#fbeae8;border:1px solid #ecc2bc;color:#993228;font-size:13px"
+    >
+      <div style="display:flex;align-items:center;gap:8px;font-weight:700">
+        <app-icon name="x" [size]="16"></app-icon>
+        <span>{{ form.value.teacher }} is NOT free on {{ selectedDay }} P{{ selectedPeriodNum }}</span>
+      </div>
+      <div style="font-size:12.5px">
+        Already booked for <strong>{{ tc.classKey }}</strong> · {{ tc.subject }} ({{ tc.room }}).
+      </div>
+      <div *ngIf="freeTeachers.length > 0" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px">
+        <span style="font-size:11.5px;font-weight:700">Free teachers:</span>
+        <button
+          *ngFor="let ft of freeTeachers.slice(0, 4)"
+          type="button"
+          class="btn-sm"
+          (click)="pickFreeTeacher(ft.name)"
+        >{{ ft.name }} ({{ ft.subject }})</button>
+      </div>
+    </div>
+
+    <div
+      *ngIf="!teacherConflict && roomConflict as rc"
+      style="display:flex;align-items:center;gap:8px;padding:11px 14px;margin-bottom:14px;border-radius:12px;background:#fcf2df;border:1px solid #f0d7a3;color:#8a5610;font-size:13px;font-weight:600"
+    >
+      <app-icon name="clock" [size]="16"></app-icon>
+      <span>Room conflict: {{ form.value.room }} is booked by {{ rc.classKey }} ({{ rc.teacher }}) on {{ selectedDay }} P{{ selectedPeriodNum }}.</span>
+    </div>
+
+    <div
+      *ngIf="!teacherConflict && !roomConflict && form.value.teacher"
+      style="display:flex;align-items:center;gap:8px;padding:10px 14px;margin-bottom:14px;border-radius:12px;background:#e8f3e5;border:1px solid #c5dfc0;color:#1f503a;font-size:12.5px;font-weight:600"
+    >
+      <app-icon name="check" [size]="15"></app-icon>
+      <span>Available: <strong>{{ form.value.teacher }}</strong> and <strong>{{ form.value.room }}</strong> are free on {{ selectedDay }} P{{ selectedPeriodNum }}.</span>
+    </div>
+
+    <form class="modal-form" [formGroup]="form" (ngSubmit)="saveSlot()">
+      <label>Day
+        <select formControlName="day"><option *ngFor="let d of days" [value]="d">{{ d }}</option></select>
+      </label>
+      <label>Period ({{ freeTeachers.length }} teachers free)
+        <select formControlName="period"><option *ngFor="let p of periods" [value]="p.num">P{{ p.num }} ({{ p.time }})</option></select>
+      </label>
+      <label>Teacher
+        <select formControlName="teacher" (ngModelChange)="onTeacherPick($event)">
+          <option *ngFor="let t of state.teachers" [value]="t.name">
+            {{ getTeacherBusySlot(t.name) ? '🔴 BUSY' : '🟢 FREE' }} · {{ t.name }} ({{ t.subject }})
+            {{ getTeacherBusySlot(t.name) ? ' — in ' + getTeacherBusySlot(t.name)!.classKey : '' }}
+          </option>
+        </select>
+      </label>
+      <label>Subject (auto-filled from teacher)<input formControlName="subject" placeholder="Mathematics" /></label>
+      <label>Room<input formControlName="room" placeholder="Room 101" /></label>
+      <label>Color Tag
+        <select formControlName="tone"><option *ngFor="let tone of tones" [value]="tone">{{ tone | titlecase }}</option></select>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="modalOpen = false">Cancel</button>
+        <button type="submit" class="btn-primary" [disabled]="!!teacherConflict || !!roomConflict">
+          {{ teacherConflict ? 'Teacher Busy' : roomConflict ? 'Room Booked' : 'Save Period' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Teacher Borrow for Portion / Cover Slot Modal -->
+<div *ngIf="subModalOpen" class="modal-backdrop" (click)="subModalOpen = false">
+  <div class="modal-card" style="max-width:540px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">Class · Section · Time Slot</span>
+        <h2>{{ subRequestType === 'borrow' ? 'Borrow Period for Portion' : 'Request Period Coverage' }}</h2>
+        <p>Pick class, date, and slot — the assigned teacher is auto-detected.</p>
+      </div>
+      <button type="button" class="close-button" (click)="subModalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="ns-tabs">
+        <button type="button" [class.active]="subRequestType === 'borrow'" (click)="setSubRequestType('borrow')">Borrow for Portion</button>
+        <button type="button" [class.active]="subRequestType === 'cover'" (click)="setSubRequestType('cover')">Cover My Lecture</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+          Class &amp; Section
+          <select [(ngModel)]="subClassKey" (ngModelChange)="refreshSubSlotOptions()">
+            <option *ngFor="let ck of allClassKeys" [value]="ck">{{ ck }}</option>
+          </select>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+          Date
+          <input type="date" [(ngModel)]="subDate" (ngModelChange)="refreshSubSlotOptions()" />
+        </label>
+      </div>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Period / Time Slot
+        <select [(ngModel)]="subPeriod" (ngModelChange)="syncSubTargetTeacher()">
+          <option *ngFor="let s of subSlotOptions" [ngValue]="s.period">{{ s.label }}</option>
+        </select>
+      </label>
+
+      <div
+        *ngIf="selectedSubSlot"
+        style="padding:11px 14px;border-radius:12px;font-size:12.5px;border:1px solid"
+        [style.background]="selectedSubSlot.isFree ? '#fdf2ef' : '#eef5fb'"
+        [style.border-color]="selectedSubSlot.isFree ? '#efc5be' : '#c5daf2'"
+        [style.color]="selectedSubSlot.isFree ? '#963128' : '#1f4f80'"
+      >
+        <ng-container *ngIf="selectedSubSlot.isFree">
+          <strong>FREE SLOT</strong>
+          <span *ngIf="selectedSubSlot.isAbsent"> — {{ selectedSubSlot.teacher }} is marked <strong>{{ selectedSubSlot.teacherStatus === 'on-leave' ? 'On Leave' : 'Absent' }}</strong> on {{ subDate }}.</span>
+          <span *ngIf="!selectedSubSlot.isScheduled"> — No teacher is scheduled in {{ subClassKey }} P{{ selectedSubSlot.period }}.</span>
+        </ng-container>
+        <ng-container *ngIf="!selectedSubSlot.isFree">
+          <strong>Auto-selected Teacher:</strong> {{ selectedSubSlot.teacher }} ({{ selectedSubSlot.subject }} · {{ selectedSubSlot.startTime }}–{{ selectedSubSlot.endTime }})
+        </ng-container>
+      </div>
+
+      <label *ngIf="!(subRequestType === 'borrow' && selectedSubSlot?.isFree)" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        {{ subRequestType === 'borrow' ? 'Assigned teacher in this slot (auto-selected)' : 'Ask a colleague to cover (FREE status shown)' }}
+        <select [(ngModel)]="subTargetTeacher" [disabled]="subRequestType === 'borrow'">
+          <ng-container *ngIf="subRequestType === 'borrow'">
+            <option *ngFor="let t of state.teachers" [value]="t.name">{{ t.name }} — {{ t.subject }}</option>
+          </ng-container>
+          <ng-container *ngIf="subRequestType === 'cover'">
+            <option *ngFor="let c of coverCandidates" [value]="c.teacher.name">
+              {{ c.teacher.name }} ({{ c.teacher.subject }}) — {{ c.isFree ? (c.teachesInClass ? 'FREE · Teaches Class' : 'FREE') : (c.busyWith ? 'BUSY · ' + c.busyWith : 'ABSENT/LEAVE') }}
+            </option>
+          </ng-container>
+        </select>
+      </label>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        {{ subRequestType === 'borrow' ? 'Syllabus / portion reason' : 'Handover note (optional)' }}
+        <textarea rows="2" [(ngModel)]="subNote" placeholder="Add a short reason or note..."></textarea>
+      </label>
+    </div>
+
+    <div class="modal-actions" style="margin-top:16px">
+      <button type="button" class="btn-secondary" (click)="subModalOpen = false">Cancel</button>
+      <button type="button" class="btn-primary" (click)="sendSubRequest()">
+        {{ subRequestType === 'borrow' ? (selectedSubSlot?.isFree ? 'Claim Free Period' : 'Send Portion Request') : 'Send Cover Request' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Broadcast Notice Modal -->
+<div *ngIf="broadcastModalOpen && isAdmin" class="modal-backdrop" (click)="broadcastModalOpen = false">
+  <div class="modal-card" style="max-width:540px" (click)="$event.stopPropagation()">
+    <div class="modal-heading">
+      <div>
+        <span class="page-kicker">{{ broadcastClassKey }} · {{ broadcastDate }} · P{{ broadcastPeriod }}</span>
+        <h2>Notify Free Teachers</h2>
+        <p>{{ broadcastAbsentTeacher }} ({{ broadcastSubject }}) — first teacher to accept gets the period; otherwise it stays FREE.</p>
+      </div>
+      <button type="button" class="close-button" (click)="broadcastModalOpen = false"><app-icon name="x" [size]="16"></app-icon></button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ns-ink-soft)">
+          Class
+          <select [(ngModel)]="broadcastClassKey" (ngModelChange)="refreshBroadcastContext()">
+            <option *ngFor="let ck of allClassKeys" [value]="ck">{{ ck }}</option>
+          </select>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ns-ink-soft)">
+          Date
+          <input type="date" [(ngModel)]="broadcastDate" (ngModelChange)="refreshBroadcastContext()" />
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--ns-ink-soft)">
+          Slot
+          <select [(ngModel)]="broadcastPeriod" (ngModelChange)="refreshBroadcastContext()">
+            <option *ngFor="let p of periods" [ngValue]="p.num">P{{ p.num }}</option>
+          </select>
+        </label>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:12.5px;color:var(--ns-ink-soft)">
+          {{ broadcastShowAllFree ? 'All Free Teachers During P' + broadcastPeriod : 'Free Teachers Who Teach ' + broadcastClassKey }}
+        </strong>
+        <button type="button" class="btn-sm" (click)="toggleShowAllFree()">
+          {{ broadcastShowAllFree ? 'Only Class Teachers' : 'Show All Free Staff' }}
+        </button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto">
+        <label
+          *ngFor="let c of visibleBroadcastCandidates"
+          style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--ns-border);background:#f8fbf7;cursor:pointer"
+        >
+          <div style="display:flex;align-items:center;gap:9px">
+            <input type="checkbox" [(ngModel)]="c.selected" style="width:16px;height:16px;min-height:16px" />
+            <div>
+              <strong style="font-size:13px;display:block">{{ c.teacher.name }}</strong>
+              <small style="font-size:11.5px;color:var(--ns-muted)">{{ c.teacher.subject }}<span *ngIf="c.teachesInClass"> · Teaches {{ broadcastClassKey }}</span></small>
+            </div>
+          </div>
+          <span class="status-pill present">FREE</span>
+        </label>
+        <div *ngIf="visibleBroadcastCandidates.length === 0" style="padding:12px;border-radius:10px;background:#fdf2ef;color:#963128;font-size:12.5px;text-align:center">
+          No free teachers teaching {{ broadcastClassKey }} for P{{ broadcastPeriod }}.
+        </div>
+      </div>
+
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--ns-ink-soft)">
+        Notice Message
+        <textarea rows="2" [(ngModel)]="broadcastNote"></textarea>
+      </label>
+    </div>
+
+    <div class="modal-actions" style="margin-top:16px">
+      <button type="button" class="btn-secondary" (click)="broadcastModalOpen = false">Leave FREE</button>
+      <button type="button" class="btn-primary" [disabled]="selectedBroadcastCount === 0" (click)="sendBroadcastNotice()">
+        Send Notice to {{ selectedBroadcastCount }} Teacher(s)
+      </button>
+    </div>
+  </div>
+</div>

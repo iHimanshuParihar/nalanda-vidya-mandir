@@ -1,0 +1,47 @@
+<div>
+  <div class="h-16 flex items-center justify-center border-b border-gray-200 px-4">
+    <div class="flex items-center space-x-2" *ngIf="!isCollapsed">
+      <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+        <span class="text-white font-bold text-sm">SA</span>
+      </div>
+      <span class="font-semibold text-gray-800">School Admin</span>
+    </div>
+    <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center" *ngIf="isCollapsed">
+      <span class="text-white font-bold text-sm">SA</span>
+    </div>
+  </div>
+
+  <ul class="border-r-0 pt-4">
+    <li [class.selected]="" (click)="navigateTo('dashboard')">
+      <span class="ui-icon" aria-hidden="true">⌂</span>
+      <span>Dashboard</span>
+    </li>
+    <li [class.selected]="" (click)="navigateTo('students')">
+      <span class="ui-icon" aria-hidden="true">♙</span>
+      <span>Students</span>
+    </li>
+    <li [class.selected]="" (click)="navigateTo('classes')">
+      <span class="ui-icon" aria-hidden="true">•</span>
+      <span>Classes</span>
+    </li>
+    <li [class.selected]="" (click)="navigateTo('attendance')">
+      <span class="ui-icon" aria-hidden="true">▦</span>
+      <span>Attendance</span>
+    </li>
+    <li [class.selected]="" (click)="navigateTo('reports')">
+      <span class="ui-icon" aria-hidden="true">▥</span>
+      <span>Reports</span>
+    </li>
+    <li [class.selected]="" (click)="navigateTo('settings')">
+      <span class="ui-icon" aria-hidden="true">⚙</span>
+      <span>Settings</span>
+    </li>
+  </ul>
+
+  <div class="absolute bottom-0 w-full p-4 border-t border-gray-200" *ngIf="!isCollapsed">
+    <div class="text-center">
+      <p class="text-xs text-gray-500 mb-1">Version 1.0.0</p>
+      <span class="status-pill">Online</span>
+    </div>
+  </div>
+</div>
